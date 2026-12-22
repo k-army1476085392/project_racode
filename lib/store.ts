@@ -13,10 +13,17 @@ export interface Collection<T extends Row, I> {
   remove(id: string): Promise<void>
 }
 
+/** 미리 넣어 두는 항목 중 무엇을 이미 넣었는지 (key → version). */
+export type SeededMap = Record<string, number>
+
 export interface DataStore {
   projects: Collection<Project, ProjectInput>
   notes: Collection<Note, NoteInput>
   links: Collection<LinkItem, LinkInput>
+  seeded: {
+    get(): Promise<SeededMap>
+    set(map: SeededMap): Promise<void>
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -81,6 +88,28 @@ const LOCAL_KEYS = {
   projects: "project-dashboard:projects",
   notes: "project-dashboard:notes",
   links: "project-dashboard:links",
+  seeded: "project-dashboard:seeded",
+}
+
+/** 이 브라우저에 적어 둔 "이미 넣은 기본 항목" 기록. */
+const localSeeded: DataStore["seeded"] = {
+  async get() {
+    try {
+      const parsed: unknown = JSON.parse(
+        window.localStorage.getItem(LOCAL_KEYS.seeded) ?? "{}"
+      )
+      // 예전 형식(key 배열)은 모두 version 1 로 봅니다.
+      if (Array.isArray(parsed)) {
+        return Object.fromEntries(parsed.map((key) => [String(key), 1]))
+      }
+      return parsed && typeof parsed === "object" ? (parsed as SeededMap) : {}
+    } catch {
+      return {}
+    }
+  },
+  async set(map) {
+    window.localStorage.setItem(LOCAL_KEYS.seeded, JSON.stringify(map))
+  },
 }
 
 function detachLocal(key: string, projectId: string) {
@@ -109,6 +138,7 @@ export const localStore: DataStore = {
   },
   notes: createLocalCollection<Note, NoteInput>(LOCAL_KEYS.notes),
   links: createLocalCollection<LinkItem, LinkInput>(LOCAL_KEYS.links),
+  seeded: localSeeded,
 }
 
 // ---------------------------------------------------------------------------
@@ -172,5 +202,6 @@ export function createSupabaseStore(client: SupabaseClient): DataStore {
       "links",
       "id, project_id, title, url, memo, created_at, updated_at"
     ),
+    seeded: localSeeded,
   }
 }

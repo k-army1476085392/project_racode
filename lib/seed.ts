@@ -4,9 +4,9 @@ import type { DataStore } from "@/lib/store"
 
 /**
  * 앱에 미리 넣어 두는 프로젝트.
- * 기기마다 한 번만 추가되고, 추가된 뒤에는 화면에서 자유롭게 고치거나 지울 수 있습니다.
- * 내용을 바꾸면 version 을 올리세요. 같은 이름의 프로젝트가 남아 있는 기기에서
- * 새 내용으로 한 번 덮어씁니다 (지운 기기에서는 다시 만들지 않습니다).
+ * 저장하는 곳마다 한 번만 추가되고, 추가된 뒤에는 화면에서 자유롭게 고치거나 지울 수 있습니다.
+ * 내용을 바꾸면 version 을 올리세요. 예전 판이 들어 있고 같은 이름의 프로젝트가 남아 있으면
+ * 새 내용으로 한 번 덮어씁니다 (지운 곳에서는 다시 만들지 않습니다).
  */
 const SEEDS: { key: string; version: number; project: ProjectInput }[] = [
   {
@@ -122,26 +122,6 @@ const SEEDS: { key: string; version: number; project: ProjectInput }[] = [
   },
 ]
 
-const SEEDED_KEY = "project-dashboard:seeded"
-
-/** 기기에 넣은 기본 항목의 key → version. */
-function readSeeded(): Record<string, number> {
-  try {
-    const parsed: unknown = JSON.parse(
-      window.localStorage.getItem(SEEDED_KEY) ?? "{}"
-    )
-    // 예전 형식(key 배열)은 모두 version 1 로 봅니다.
-    if (Array.isArray(parsed)) {
-      return Object.fromEntries(parsed.map((key) => [String(key), 1]))
-    }
-    return parsed && typeof parsed === "object"
-      ? (parsed as Record<string, number>)
-      : {}
-  } catch {
-    return {}
-  }
-}
-
 /**
  * 미리 넣어 두는 참고 자료. 기기마다 한 번만 추가됩니다.
  * project 는 위 SEEDS 의 key 이고, 그 프로젝트가 있으면 거기에 묶습니다.
@@ -211,10 +191,10 @@ async function load(store: DataStore): Promise<AppData> {
   ])
   let projects = loadedProjects
   let links = loadedLinks
-  const seeded = readSeeded()
-  const markSeeded = (key: string, version: number) => {
+  const seeded = await store.seeded.get()
+  const markSeeded = async (key: string, version: number) => {
     seeded[key] = version
-    window.localStorage.setItem(SEEDED_KEY, JSON.stringify(seeded))
+    await store.seeded.set(seeded)
   }
 
   for (const seed of SEEDS) {
@@ -222,13 +202,17 @@ async function load(store: DataStore): Promise<AppData> {
     if (applied >= seed.version) continue
 
     const existing = projects.find((p) => p.name === seed.project.name)
-    if (existing) {
+    if (applied === 0) {
+      // 처음: 같은 이름이 이미 있으면(다른 기기에서 넣은 것) 그대로 둡니다.
+      if (!existing) {
+        projects = [await store.projects.create(seed.project), ...projects]
+      }
+    } else if (existing) {
+      // 예전 판이 들어 있던 곳: 새 내용으로 한 번 덮어씁니다.
       const updated = await store.projects.update(existing.id, seed.project)
       projects = projects.map((p) => (p.id === updated.id ? updated : p))
-    } else if (applied === 0) {
-      projects = [await store.projects.create(seed.project), ...projects]
     }
-    markSeeded(seed.key, seed.version)
+    await markSeeded(seed.key, seed.version)
   }
 
   for (const seed of LINK_SEEDS) {
@@ -245,7 +229,7 @@ async function load(store: DataStore): Promise<AppData> {
       })
       links = [...links, created]
     }
-    markSeeded(seed.key, 1)
+    await markSeeded(seed.key, 1)
   }
 
   return { projects, notes, links }

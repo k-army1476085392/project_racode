@@ -1,7 +1,16 @@
 "use client"
 
 import * as React from "react"
-import { CloudIcon, HardDriveIcon, LogOutIcon } from "lucide-react"
+import {
+  CloudIcon,
+  FileJsonIcon,
+  FilePlusIcon,
+  FolderOpenIcon,
+  HardDriveIcon,
+  LogOutIcon,
+  RefreshCwIcon,
+  UnplugIcon,
+} from "lucide-react"
 
 import { LinksTab } from "@/components/links-tab"
 import { NotesTab } from "@/components/notes-tab"
@@ -23,9 +32,21 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다."
 }
 
+/** 동기화 폴더(구글 드라이브 등) 안의 파일에 저장하는 기능의 단추들. */
+export type FileStorageControls = {
+  /** 이 브라우저에서 파일 저장을 쓸 수 있는지 (PC용 크롬·엣지) */
+  supported: boolean
+  onCreateFile: () => void
+  onOpenFile: () => void
+  onDisconnect: () => void
+}
+
 type WorkspaceProps = {
   store: DataStore
-  mode: "local" | "cloud"
+  /** local: 이 브라우저 / file: 동기화 폴더의 파일 / cloud: Supabase */
+  mode: "local" | "file" | "cloud"
+  fileName?: string
+  fileStorage?: FileStorageControls
   userEmail?: string
   onSignOut?: () => void
 }
@@ -33,6 +54,8 @@ type WorkspaceProps = {
 export function Workspace({
   store,
   mode,
+  fileName,
+  fileStorage,
   userEmail,
   onSignOut,
 }: WorkspaceProps) {
@@ -55,6 +78,31 @@ export function Workspace({
       cancelled = true
     }
   }, [store])
+
+  /** 파일을 다시 읽습니다. 다른 PC에서 바꾼 내용이 동기화됐을 때 씁니다. */
+  const reload = React.useCallback(
+    async (announce: boolean) => {
+      try {
+        setData(await loadAll(store))
+        if (announce) toast.add({ title: "파일을 다시 불러왔습니다." })
+      } catch (error) {
+        toast.add({
+          title: "파일을 다시 불러오지 못했습니다.",
+          description: errorMessage(error),
+          type: "error",
+        })
+      }
+    },
+    [store]
+  )
+
+  // 파일 저장일 때는 이 창으로 돌아올 때마다 파일을 다시 읽습니다.
+  React.useEffect(() => {
+    if (mode !== "file") return
+    const onFocus = () => void reload(false)
+    window.addEventListener("focus", onFocus)
+    return () => window.removeEventListener("focus", onFocus)
+  }, [mode, reload])
 
   /** 한 종류의 기록을 저장·삭제하고, 화면의 목록과 알림을 함께 맞춥니다. */
   function actions<K extends keyof AppData, I>(
@@ -150,6 +198,11 @@ export function Workspace({
                 <CloudIcon data-icon="inline-start" />
                 클라우드 저장
               </Badge>
+            ) : mode === "file" ? (
+              <Badge variant="secondary">
+                <FileJsonIcon data-icon="inline-start" />
+                파일에 저장 · {fileName}
+              </Badge>
             ) : (
               <Badge variant="outline">
                 <HardDriveIcon data-icon="inline-start" />
@@ -165,15 +218,52 @@ export function Workspace({
             로그아웃
           </Button>
         )}
+        {mode === "file" && fileStorage && (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => void reload(true)}>
+              <RefreshCwIcon data-icon="inline-start" />
+              다시 불러오기
+            </Button>
+            <Button variant="outline" onClick={fileStorage.onDisconnect}>
+              <UnplugIcon data-icon="inline-start" />
+              연결 끊기
+            </Button>
+          </div>
+        )}
       </header>
 
       {mode === "local" && (
         <Alert>
-          <CloudIcon />
-          <AlertTitle>클라우드 저장이 아직 연결되지 않았습니다</AlertTitle>
-          <AlertDescription>
-            지금은 이 브라우저에만 저장됩니다. Supabase 주소와 키를 .env.local
-            파일에 넣고 다시 실행하면 로그인 후 클라우드에 저장됩니다.
+          <HardDriveIcon />
+          <AlertTitle>지금은 이 브라우저에만 저장됩니다</AlertTitle>
+          <AlertDescription className="flex flex-col items-start gap-3">
+            {fileStorage?.supported ? (
+              <>
+                <p>
+                  구글 드라이브 폴더 안에 저장 파일을 두면 다른 PC에서도 같은
+                  기록을 볼 수 있습니다. 처음이면 새 파일을 만들고, 다른 PC에서
+                  이미 만들었다면 그 파일을 여세요.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={fileStorage.onCreateFile}>
+                    <FilePlusIcon data-icon="inline-start" />새 저장 파일 만들기
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={fileStorage.onOpenFile}
+                  >
+                    <FolderOpenIcon data-icon="inline-start" />
+                    기존 저장 파일 열기
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p>
+                구글 드라이브 폴더의 파일에 저장하는 기능은 PC용 크롬이나
+                엣지에서만 쓸 수 있습니다.
+              </p>
+            )}
           </AlertDescription>
         </Alert>
       )}
