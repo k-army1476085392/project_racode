@@ -3,21 +3,40 @@ import type { ProjectStore } from "@/lib/store"
 
 /**
  * 앱에 미리 넣어 두는 프로젝트.
- * 기기마다 한 번만 추가되고, 같은 이름의 프로젝트가 이미 있으면 건너뜁니다.
- * 추가된 뒤에는 화면에서 자유롭게 고치거나 지울 수 있습니다.
+ * 기기마다 한 번만 추가되고, 추가된 뒤에는 화면에서 자유롭게 고치거나 지울 수 있습니다.
+ * 내용을 바꾸면 version 을 올리세요. 같은 이름의 프로젝트가 남아 있는 기기에서
+ * 새 내용으로 한 번 덮어씁니다 (지운 기기에서는 다시 만들지 않습니다).
  */
-const SEEDS: { key: string; project: ProjectInput }[] = [
+const SEEDS: { key: string; version: number; project: ProjectInput }[] = [
   {
     key: "sleep-habit-tips",
+    version: 2,
     project: {
       name: "나에게 맞는 잠 습관 팁 추천 웹페이지",
-      status: "planned",
+      status: "active",
       priority: "medium",
-      progress: 0,
+      // 6주 일정 중 5주차(통합·테스트)까지의 산출물이 나옴
+      progress: 83,
       tags: ["개인프로젝트", "디지털헬스케어", "수면"],
       notes: [
         "쉬운 질문 5개에 답하면 나에게 맞는 잠 습관 팁을 골라 주는 웹페이지.",
-        "청년혁신아카데미 디지털헬스케어 개인별 개발계획서(2026-12-14 작성) 기준.",
+        "개인별 개발계획서(2026-12-14)와 테스트 기록표(2026-12-21) 기준.",
+        "",
+        "■ 현재 상태 (2026-12-21)",
+        "질문 화면·결과 화면·안내 문구 구현을 마치고 통합 테스트까지 통과.",
+        "남은 일: 6주차 수정·발표 준비 (발표 자료, 시연 영상), GitHub에 소스코드 올리기.",
+        "",
+        "■ 테스트 결과 — 성과 목표 5개 모두 통과",
+        "- 팁 추천 정확도: 32 / 32 (100%)",
+        "- 결과 화면 표시 시간: 가장 느린 것 0.019초 (목표 1초 이내, 서버 응답 시간 기준)",
+        "- 근거 자료가 확인된 팁: 10 / 10 (100%)",
+        "- 같은 답에 같은 결과: 32 / 32, 조합마다 3회",
+        "- 질문 시작부터 결과까지: 6.3초 (목표 1분 이내, 초시계로 1회 잼)",
+        "그 밖의 자동 확인 5개도 통과: 출처가 붙은 팁 160/160, 참고용 안내 문구 32/32,",
+        "칭찬 문구 32/32, 돌아가는 링크 63/63, 없는 주소 처리 6/6.",
+        "일부러 고장을 넣은 복사본 4개도 테스트가 모두 실패로 잡아냄.",
+        "실행: 2026-12-21 15:53, Windows 11, Python 3.15.2. 다시 실행: python test_app.py",
+        "결과 파일: sleep-tips 폴더의 test-result.md",
         "",
         "■ 담당: 앱·UI (질문 화면, 결과 화면), 잠 습관 팁 내용 정리",
         "",
@@ -30,19 +49,12 @@ const SEEDS: { key: string; project: ProjectInput }[] = [
         "■ 데이터: 선택형 답만 사용. 개인정보를 묻지 않고 저장·전송하지 않음. 웰니스(비의료).",
         "",
         "■ 일정 (6주)",
-        "1주 요구사항 분석·자료 조사 → 질문·팁 목록",
-        "2주 개발 환경 구축 → 첫 화면",
-        "3주 기능 구현 ① 질문 화면",
-        "4주 기능 구현 ② 팁 추천 결과 화면",
-        "5주 통합·테스트 (답 조합 32가지 모두 확인) → 테스트 기록표",
-        "6주 수정·발표 준비 → 발표 자료, 시연 영상",
-        "",
-        "■ 성과 목표",
-        "- 팁 추천 정확도 100% (답 조합 32가지 확인)",
-        "- 결과 화면 표시 1초 이내",
-        "- 근거 자료가 확인된 팁 비율 100% (공공기관·학회 자료와 대조)",
-        "- 같은 답에 같은 결과 100% (3회 반복)",
-        "- 질문 시작부터 결과까지 1분 이내",
+        "[완료] 1주 요구사항 분석·자료 조사 → 질문·팁 목록",
+        "[완료] 2주 개발 환경 구축 → 첫 화면",
+        "[완료] 3주 기능 구현 ① 질문 화면",
+        "[완료] 4주 기능 구현 ② 팁 추천 결과 화면",
+        "[완료] 5주 통합·테스트 (답 조합 32가지 모두 확인) → 테스트 기록표",
+        "[남음] 6주 수정·발표 준비 → 발표 자료, 시연 영상",
         "",
         "■ 위험과 대응",
         "- 개발이 처음이라 늦어질 수 있음 → 기능을 3개로 줄이고 한 단계씩 확인",
@@ -55,14 +67,21 @@ const SEEDS: { key: string; project: ProjectInput }[] = [
 
 const SEEDED_KEY = "project-dashboard:seeded"
 
-function readSeeded(): string[] {
+/** 기기에 넣은 기본 프로젝트의 key → version. */
+function readSeeded(): Record<string, number> {
   try {
     const parsed: unknown = JSON.parse(
-      window.localStorage.getItem(SEEDED_KEY) ?? "[]"
+      window.localStorage.getItem(SEEDED_KEY) ?? "{}"
     )
-    return Array.isArray(parsed) ? (parsed as string[]) : []
+    // 예전 형식(key 배열)은 모두 version 1 로 봅니다.
+    if (Array.isArray(parsed)) {
+      return Object.fromEntries(parsed.map((key) => [String(key), 1]))
+    }
+    return parsed && typeof parsed === "object"
+      ? (parsed as Record<string, number>)
+      : {}
   } catch {
-    return []
+    return {}
   }
 }
 
@@ -71,11 +90,18 @@ async function load(store: ProjectStore): Promise<Project[]> {
   const seeded = readSeeded()
 
   for (const seed of SEEDS) {
-    if (seeded.includes(seed.key)) continue
-    if (!projects.some((p) => p.name === seed.project.name)) {
+    const applied = seeded[seed.key] ?? 0
+    if (applied >= seed.version) continue
+
+    const existing = projects.find((p) => p.name === seed.project.name)
+    if (existing) {
+      const updated = await store.update(existing.id, seed.project)
+      projects = projects.map((p) => (p.id === updated.id ? updated : p))
+    } else if (applied === 0) {
       projects = [await store.create(seed.project), ...projects]
     }
-    seeded.push(seed.key)
+
+    seeded[seed.key] = seed.version
     window.localStorage.setItem(SEEDED_KEY, JSON.stringify(seeded))
   }
 
