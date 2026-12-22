@@ -85,5 +85,5 @@ PC마다 한 번:
 - `components/auth-form.tsx` — 로그인·회원가입
 - `lib/store.ts` — 저장 방식 (브라우저 / Supabase)
 - `lib/file-store.ts` — 저장 방식 (동기화 폴더 안의 파일)
-- `lib/seed.ts` — 처음 열 때 넣어 두는 프로젝트와 참고 자료
+- `lib/seed.ts` — 기록 불러오기 (처음 열 때 미리 넣어 둘 항목을 정할 수 있음. 지금은 비어 있음)
 - `supabase/schema.sql` — 데이터베이스 테이블과 접근 규칙
