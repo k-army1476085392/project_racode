@@ -2,33 +2,23 @@
 
 import * as React from "react"
 import {
-  CloudIcon,
   FolderKanbanIcon,
-  HardDriveIcon,
-  LogOutIcon,
+  LinkIcon,
   MoreHorizontalIcon,
+  NotebookPenIcon,
   PencilIcon,
   PlusIcon,
   SearchXIcon,
   Trash2Icon,
 } from "lucide-react"
 
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import { ProjectFormDialog } from "@/components/project-form-dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -39,6 +29,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -59,7 +50,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -68,7 +58,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   PRIORITY_LABELS,
@@ -80,8 +69,7 @@ import {
   type ProjectPriority,
   type ProjectStatus,
 } from "@/lib/projects"
-import { loadProjects } from "@/lib/seed"
-import type { ProjectStore } from "@/lib/store"
+import type { LinkItem, Note } from "@/lib/notes"
 
 type StatusFilter = ProjectStatus | "all"
 
@@ -106,26 +94,26 @@ const PRIORITY_BADGE: Record<
   low: "outline",
 }
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다."
+type ProjectsTabProps = {
+  projects: Project[]
+  notes: Note[]
+  links: LinkItem[]
+  /** 저장에 성공하면 true 를 돌려줍니다. id 가 있으면 수정, 없으면 새로 만듭니다. */
+  onSave: (input: ProjectInput, id?: string) => Promise<boolean>
+  onDelete: (project: Project) => void
+  onOpenNotes: (projectId: string) => void
+  onOpenLinks: (projectId: string) => void
 }
 
-type ProjectDashboardProps = {
-  store: ProjectStore
-  mode: "local" | "cloud"
-  userEmail?: string
-  onSignOut?: () => void
-}
-
-export function ProjectDashboard({
-  store,
-  mode,
-  userEmail,
-  onSignOut,
-}: ProjectDashboardProps) {
-  const [projects, setProjects] = React.useState<Project[] | null>(null)
-  const [loadError, setLoadError] = React.useState<string | null>(null)
-
+export function ProjectsTab({
+  projects,
+  notes,
+  links,
+  onSave,
+  onDelete,
+  onOpenNotes,
+  onOpenLinks,
+}: ProjectsTabProps) {
   const [query, setQuery] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all")
   const [tagFilter, setTagFilter] = React.useState(ALL_TAGS)
@@ -134,23 +122,9 @@ export function ProjectDashboard({
   const [editing, setEditing] = React.useState<Project | null>(null)
   const [deleting, setDeleting] = React.useState<Project | null>(null)
 
-  React.useEffect(() => {
-    let cancelled = false
-    loadProjects(store)
-      .then((list) => {
-        if (!cancelled) setProjects(list)
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setLoadError(errorMessage(error))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [store])
-
   const allTags = React.useMemo(() => {
     const tags = new Set<string>()
-    for (const project of projects ?? []) {
+    for (const project of projects) {
       for (const tag of project.tags) tags.add(tag)
     }
     return [...tags].sort((a, b) => a.localeCompare(b, "ko"))
@@ -169,7 +143,7 @@ export function ProjectDashboard({
 
   const visible = React.useMemo(() => {
     const needle = query.trim().toLowerCase()
-    return (projects ?? [])
+    return projects
       .filter((p) => statusFilter === "all" || p.status === statusFilter)
       .filter((p) => activeTag === ALL_TAGS || p.tags.includes(activeTag))
       .filter(
@@ -197,97 +171,22 @@ export function ProjectDashboard({
     setFormOpen(true)
   }
 
-  async function handleSubmit(input: ProjectInput) {
-    try {
-      if (editing) {
-        const updated = await store.update(editing.id, input)
-        setProjects((list) =>
-          (list ?? []).map((p) => (p.id === updated.id ? updated : p))
-        )
-        toast.add({ title: "프로젝트를 저장했습니다.", type: "success" })
-      } else {
-        const created = await store.create(input)
-        setProjects((list) => [created, ...(list ?? [])])
-        toast.add({ title: "프로젝트를 만들었습니다.", type: "success" })
-      }
-      return true
-    } catch (error) {
-      toast.add({
-        title: "저장하지 못했습니다.",
-        description: errorMessage(error),
-        type: "error",
-      })
-      return false
+  const counts = React.useMemo(() => {
+    const map = new Map<string, { notes: number; links: number }>()
+    const at = (id: string) => {
+      let entry = map.get(id)
+      if (!entry) map.set(id, (entry = { notes: 0, links: 0 }))
+      return entry
     }
-  }
+    for (const note of notes) if (note.project_id) at(note.project_id).notes++
+    for (const link of links) if (link.project_id) at(link.project_id).links++
+    return map
+  }, [notes, links])
 
-  async function handleDelete(project: Project) {
-    try {
-      await store.remove(project.id)
-      setProjects((list) => (list ?? []).filter((p) => p.id !== project.id))
-      toast.add({ title: "프로젝트를 삭제했습니다." })
-    } catch (error) {
-      toast.add({
-        title: "삭제하지 못했습니다.",
-        description: errorMessage(error),
-        type: "error",
-      })
-    }
-  }
-
-  const hasProjects = (projects?.length ?? 0) > 0
+  const hasProjects = projects.length > 0
 
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-6xl flex-col gap-6 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold">프로젝트 현황</h1>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            {mode === "cloud" ? (
-              <Badge variant="secondary">
-                <CloudIcon data-icon="inline-start" />
-                클라우드 저장
-              </Badge>
-            ) : (
-              <Badge variant="outline">
-                <HardDriveIcon data-icon="inline-start" />
-                이 브라우저에만 저장
-              </Badge>
-            )}
-            {userEmail && <span className="truncate">{userEmail}</span>}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {onSignOut && (
-            <Button variant="outline" onClick={onSignOut}>
-              <LogOutIcon data-icon="inline-start" />
-              로그아웃
-            </Button>
-          )}
-          <Button onClick={openCreate}>
-            <PlusIcon data-icon="inline-start" />새 프로젝트
-          </Button>
-        </div>
-      </header>
-
-      {mode === "local" && (
-        <Alert>
-          <CloudIcon />
-          <AlertTitle>클라우드 저장이 아직 연결되지 않았습니다</AlertTitle>
-          <AlertDescription>
-            지금은 이 브라우저에만 저장됩니다. Supabase 주소와 키를 .env.local
-            파일에 넣고 다시 실행하면 로그인 후 클라우드에 저장됩니다.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {loadError && (
-        <Alert variant="destructive">
-          <AlertTitle>프로젝트를 불러오지 못했습니다</AlertTitle>
-          <AlertDescription>{loadError}</AlertDescription>
-        </Alert>
-      )}
-
+    <div className="flex flex-col gap-6">
       <SummaryCards projects={projects} />
 
       <Card>
@@ -296,6 +195,11 @@ export function ProjectDashboard({
           <CardDescription>
             우선순위가 높은 순, 그다음 최근에 수정한 순으로 보여 줍니다.
           </CardDescription>
+          <CardAction>
+            <Button onClick={openCreate}>
+              <PlusIcon data-icon="inline-start" />새 프로젝트
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -345,13 +249,7 @@ export function ProjectDashboard({
             )}
           </div>
 
-          {projects === null && !loadError ? (
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : !hasProjects ? (
+          {!hasProjects ? (
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -395,8 +293,11 @@ export function ProjectDashboard({
           ) : (
             <ProjectTable
               projects={visible}
+              counts={counts}
               onEdit={openEdit}
               onDelete={setDeleting}
+              onOpenNotes={onOpenNotes}
+              onOpenLinks={onOpenLinks}
             />
           )}
         </CardContent>
@@ -406,42 +307,27 @@ export function ProjectDashboard({
         open={formOpen}
         onOpenChange={setFormOpen}
         project={editing}
-        onSubmit={handleSubmit}
+        onSubmit={(input) => onSave(input, editing?.id)}
       />
 
-      <AlertDialog
+      <ConfirmDeleteDialog
         open={deleting !== null}
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>프로젝트를 삭제할까요?</AlertDialogTitle>
-            <AlertDialogDescription>
-              “{deleting?.name}” 프로젝트와 메모가 삭제되며 되돌릴 수 없습니다.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>취소</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (deleting) void handleDelete(deleting)
-                setDeleting(null)
-              }}
-            >
-              삭제
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="프로젝트를 삭제할까요?"
+        description={`“${deleting?.name ?? ""}” 프로젝트가 삭제되며 되돌릴 수 없습니다. 이 프로젝트에 묶인 노트와 참고 자료는 남습니다.`}
+        onConfirm={() => {
+          if (deleting) onDelete(deleting)
+          setDeleting(null)
+        }}
+      />
     </div>
   )
 }
 
-function SummaryCards({ projects }: { projects: Project[] | null }) {
-  const list = projects ?? []
+function SummaryCards({ projects }: { projects: Project[] }) {
+  const list = projects
   const total = list.length
   const active = list.filter((p) => p.status === "active").length
   const done = list.filter((p) => p.status === "done").length
@@ -463,7 +349,7 @@ function SummaryCards({ projects }: { projects: Project[] | null }) {
           <CardHeader>
             <CardDescription>{item.label}</CardDescription>
             <CardTitle className="text-2xl tabular-nums">
-              {projects === null ? <Skeleton className="h-8 w-16" /> : item.value}
+              {item.value}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -474,12 +360,18 @@ function SummaryCards({ projects }: { projects: Project[] | null }) {
 
 function ProjectTable({
   projects,
+  counts,
   onEdit,
   onDelete,
+  onOpenNotes,
+  onOpenLinks,
 }: {
   projects: Project[]
+  counts: Map<string, { notes: number; links: number }>
   onEdit: (project: Project) => void
   onDelete: (project: Project) => void
+  onOpenNotes: (projectId: string) => void
+  onOpenLinks: (projectId: string) => void
 }) {
   return (
     <Table>
@@ -553,6 +445,17 @@ function ProjectTable({
                   <MoreHorizontalIcon />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onClick={() => onOpenNotes(project.id)}>
+                      <NotebookPenIcon />
+                      노트 보기 ({counts.get(project.id)?.notes ?? 0})
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onOpenLinks(project.id)}>
+                      <LinkIcon />
+                      참고 자료 보기 ({counts.get(project.id)?.links ?? 0})
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
                   <DropdownMenuGroup>
                     <DropdownMenuItem onClick={() => onEdit(project)}>
                       <PencilIcon />

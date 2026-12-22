@@ -4,14 +4,14 @@ import * as React from "react"
 import type { Session } from "@supabase/supabase-js"
 
 import { AuthForm } from "@/components/auth-form"
-import { ProjectDashboard } from "@/components/project-dashboard"
+import { Workspace } from "@/components/workspace"
 import { Spinner } from "@/components/ui/spinner"
 import { createSupabaseStore, localStore } from "@/lib/store"
 import { supabase } from "@/lib/supabase"
 
 export function AppShell() {
   if (!supabase) {
-    return <ProjectDashboard store={localStore} mode="local" />
+    return <Workspace store={localStore} mode="local" />
   }
   return <CloudApp />
 }
@@ -45,7 +45,7 @@ function CloudApp() {
   }
 
   return (
-    <ProjectDashboard
+    <Workspace
       key={session.user.id}
       store={store}
       mode="cloud"

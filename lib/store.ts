@@ -1,105 +1,176 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
+import type { LinkInput, LinkItem, Note, NoteInput } from "@/lib/notes"
 import type { Project, ProjectInput } from "@/lib/projects"
 
-export interface ProjectStore {
-  list(): Promise<Project[]>
-  create(input: ProjectInput): Promise<Project>
-  update(id: string, input: ProjectInput): Promise<Project>
+type Row = { id: string; created_at: string; updated_at: string }
+
+/** 한 종류의 기록(프로젝트, 노트, 참고 자료)을 읽고 쓰는 방법. */
+export interface Collection<T extends Row, I> {
+  list(): Promise<T[]>
+  create(input: I): Promise<T>
+  update(id: string, input: I): Promise<T>
   remove(id: string): Promise<void>
+}
+
+export interface DataStore {
+  projects: Collection<Project, ProjectInput>
+  notes: Collection<Note, NoteInput>
+  links: Collection<LinkItem, LinkInput>
 }
 
 // ---------------------------------------------------------------------------
 // 브라우저 저장소 (Supabase 설정 전 임시 모드)
 // ---------------------------------------------------------------------------
 
-const LOCAL_KEY = "project-dashboard:projects"
-
-function readLocal(): Project[] {
+function readLocal<T>(key: string): T[] {
   try {
-    const raw = window.localStorage.getItem(LOCAL_KEY)
+    const raw = window.localStorage.getItem(key)
     const parsed: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? (parsed as Project[]) : []
+    return Array.isArray(parsed) ? (parsed as T[]) : []
   } catch {
     return []
   }
 }
 
-function writeLocal(projects: Project[]) {
-  window.localStorage.setItem(LOCAL_KEY, JSON.stringify(projects))
+function writeLocal<T>(key: string, rows: T[]) {
+  window.localStorage.setItem(key, JSON.stringify(rows))
 }
 
-export const localStore: ProjectStore = {
-  async list() {
-    return readLocal()
+function createLocalCollection<T extends Row, I>(key: string): Collection<T, I> {
+  return {
+    async list() {
+      return readLocal<T>(key)
+    },
+    async create(input) {
+      const now = new Date().toISOString()
+      const row = {
+        ...input,
+        id: crypto.randomUUID(),
+        created_at: now,
+        updated_at: now,
+      } as unknown as T
+      writeLocal(key, [row, ...readLocal<T>(key)])
+      return row
+    },
+    async update(id, input) {
+      const rows = readLocal<T>(key)
+      const existing = rows.find((row) => row.id === id)
+      if (!existing) throw new Error("항목을 찾을 수 없습니다.")
+      const updated = {
+        ...existing,
+        ...input,
+        updated_at: new Date().toISOString(),
+      }
+      writeLocal(
+        key,
+        rows.map((row) => (row.id === id ? updated : row))
+      )
+      return updated
+    },
+    async remove(id) {
+      writeLocal(
+        key,
+        readLocal<T>(key).filter((row) => row.id !== id)
+      )
+    },
+  }
+}
+
+const LOCAL_KEYS = {
+  projects: "project-dashboard:projects",
+  notes: "project-dashboard:notes",
+  links: "project-dashboard:links",
+}
+
+function detachLocal(key: string, projectId: string) {
+  const rows = readLocal<{ project_id: string | null }>(key)
+  writeLocal(
+    key,
+    rows.map((row) =>
+      row.project_id === projectId ? { ...row, project_id: null } : row
+    )
+  )
+}
+
+const localProjects = createLocalCollection<Project, ProjectInput>(
+  LOCAL_KEYS.projects
+)
+
+export const localStore: DataStore = {
+  projects: {
+    ...localProjects,
+    // 프로젝트를 지워도 노트와 참고 자료는 남기고, 묶음만 풉니다 (클라우드와 같은 동작).
+    async remove(id) {
+      await localProjects.remove(id)
+      detachLocal(LOCAL_KEYS.notes, id)
+      detachLocal(LOCAL_KEYS.links, id)
+    },
   },
-  async create(input) {
-    const now = new Date().toISOString()
-    const project: Project = {
-      ...input,
-      id: crypto.randomUUID(),
-      created_at: now,
-      updated_at: now,
-    }
-    writeLocal([project, ...readLocal()])
-    return project
-  },
-  async update(id, input) {
-    const projects = readLocal()
-    const existing = projects.find((p) => p.id === id)
-    if (!existing) throw new Error("프로젝트를 찾을 수 없습니다.")
-    const updated: Project = {
-      ...existing,
-      ...input,
-      updated_at: new Date().toISOString(),
-    }
-    writeLocal(projects.map((p) => (p.id === id ? updated : p)))
-    return updated
-  },
-  async remove(id) {
-    writeLocal(readLocal().filter((p) => p.id !== id))
-  },
+  notes: createLocalCollection<Note, NoteInput>(LOCAL_KEYS.notes),
+  links: createLocalCollection<LinkItem, LinkInput>(LOCAL_KEYS.links),
 }
 
 // ---------------------------------------------------------------------------
 // Supabase (클라우드)
 // ---------------------------------------------------------------------------
 
-const COLUMNS =
-  "id, name, status, priority, tags, progress, notes, created_at, updated_at"
-
-export function createSupabaseStore(client: SupabaseClient): ProjectStore {
+function createSupabaseCollection<T extends Row, I extends object>(
+  client: SupabaseClient,
+  table: string,
+  columns: string
+): Collection<T, I> {
   return {
     async list() {
       const { data, error } = await client
-        .from("projects")
-        .select(COLUMNS)
+        .from(table)
+        .select(columns)
         .order("updated_at", { ascending: false })
       if (error) throw new Error(error.message)
-      return data as Project[]
+      return data as unknown as T[]
     },
     async create(input) {
       const { data, error } = await client
-        .from("projects")
+        .from(table)
         .insert(input)
-        .select(COLUMNS)
+        .select(columns)
         .single()
       if (error) throw new Error(error.message)
-      return data as Project
+      return data as unknown as T
     },
     async update(id, input) {
       const { data, error } = await client
-        .from("projects")
+        .from(table)
         .update({ ...input, updated_at: new Date().toISOString() })
         .eq("id", id)
-        .select(COLUMNS)
+        .select(columns)
         .single()
       if (error) throw new Error(error.message)
-      return data as Project
+      return data as unknown as T
     },
     async remove(id) {
-      const { error } = await client.from("projects").delete().eq("id", id)
+      const { error } = await client.from(table).delete().eq("id", id)
       if (error) throw new Error(error.message)
     },
+  }
+}
+
+export function createSupabaseStore(client: SupabaseClient): DataStore {
+  return {
+    projects: createSupabaseCollection<Project, ProjectInput>(
+      client,
+      "projects",
+      "id, name, status, priority, tags, progress, notes, created_at, updated_at"
+    ),
+    notes: createSupabaseCollection<Note, NoteInput>(
+      client,
+      "notes",
+      "id, project_id, kind, title, body, date, created_at, updated_at"
+    ),
+    links: createSupabaseCollection<LinkItem, LinkInput>(
+      client,
+      "links",
+      "id, project_id, title, url, memo, created_at, updated_at"
+    ),
   }
 }

@@ -14,8 +14,8 @@ const fontMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "프로젝트 현황",
-  description: "프로젝트별 상태, 우선순위, 진행률과 메모를 한 화면에서 관리합니다.",
+  title: "프로젝트 노트",
+  description: "프로젝트 현황을 관리하고, 배운 것과 참고 자료를 기록하는 엔지니어링 노트입니다.",
 }
 
 export default function RootLayout({

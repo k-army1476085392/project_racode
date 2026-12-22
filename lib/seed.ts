@@ -1,5 +1,6 @@
+import type { LinkItem, Note } from "@/lib/notes"
 import type { Project, ProjectInput } from "@/lib/projects"
-import type { ProjectStore } from "@/lib/store"
+import type { DataStore } from "@/lib/store"
 
 /**
  * 앱에 미리 넣어 두는 프로젝트.
@@ -123,7 +124,7 @@ const SEEDS: { key: string; version: number; project: ProjectInput }[] = [
 
 const SEEDED_KEY = "project-dashboard:seeded"
 
-/** 기기에 넣은 기본 프로젝트의 key → version. */
+/** 기기에 넣은 기본 항목의 key → version. */
 function readSeeded(): Record<string, number> {
   try {
     const parsed: unknown = JSON.parse(
@@ -141,9 +142,80 @@ function readSeeded(): Record<string, number> {
   }
 }
 
-async function load(store: ProjectStore): Promise<Project[]> {
-  let projects = await store.list()
+/**
+ * 미리 넣어 두는 참고 자료. 기기마다 한 번만 추가됩니다.
+ * project 는 위 SEEDS 의 key 이고, 그 프로젝트가 있으면 거기에 묶습니다.
+ */
+const LINK_SEEDS: {
+  key: string
+  project: string
+  title: string
+  url: string
+  memo: string
+}[] = [
+  {
+    key: "link-mediapipe-pose-docs",
+    project: "cinderella-motion",
+    title: "MediaPipe 몸 인식 문서 (Pose Landmarker)",
+    url: "https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker",
+    memo: "모션 인식에 쓰는 몸 인식 모델의 공식 문서",
+  },
+  {
+    key: "link-mediapipe-pose-demo",
+    project: "cinderella-motion",
+    title: "몸 인식 체험 데모",
+    url: "https://google-ai-edge.github.io/mediapipe-samples-web/#/vision/pose_landmarker",
+    memo: "",
+  },
+  {
+    key: "link-mediapipe-hand-demo",
+    project: "cinderella-motion",
+    title: "손 인식 체험 데모",
+    url: "https://google-ai-edge.github.io/mediapipe-samples-web/#/vision/hand_landmarker",
+    memo: "",
+  },
+  {
+    key: "link-mediapipe-gesture-demo",
+    project: "cinderella-motion",
+    title: "손 모양 인식 체험 데모",
+    url: "https://google-ai-edge.github.io/mediapipe-samples-web/#/vision/gesture_recognizer",
+    memo: "손가락 모양 동작을 넣으려면 이 모델이 필요",
+  },
+  {
+    key: "link-unity-jslib",
+    project: "cinderella-motion",
+    title: "Unity: C#에서 자바스크립트 부르기 (jslib)",
+    url: "https://docs.unity3d.com/Manual/web-interacting-browser-js-to-unity.html",
+    memo: "브라우저와 Unity를 잇는 부분",
+  },
+  {
+    key: "link-unity-web-deploy",
+    project: "cinderella-motion",
+    title: "Unity: Web 빌드 올리기 (압축 설정)",
+    url: "https://docs.unity.com/en-us/engine/6000.3/manual/platform-specific/webgl/building-distribution/deploying",
+    memo: "간단한 서버에서 열 때 Compression Format 설정 참고",
+  },
+]
+
+export type AppData = {
+  projects: Project[]
+  notes: Note[]
+  links: LinkItem[]
+}
+
+async function load(store: DataStore): Promise<AppData> {
+  const [loadedProjects, notes, loadedLinks] = await Promise.all([
+    store.projects.list(),
+    store.notes.list(),
+    store.links.list(),
+  ])
+  let projects = loadedProjects
+  let links = loadedLinks
   const seeded = readSeeded()
+  const markSeeded = (key: string, version: number) => {
+    seeded[key] = version
+    window.localStorage.setItem(SEEDED_KEY, JSON.stringify(seeded))
+  }
 
   for (const seed of SEEDS) {
     const applied = seeded[seed.key] ?? 0
@@ -151,24 +223,39 @@ async function load(store: ProjectStore): Promise<Project[]> {
 
     const existing = projects.find((p) => p.name === seed.project.name)
     if (existing) {
-      const updated = await store.update(existing.id, seed.project)
+      const updated = await store.projects.update(existing.id, seed.project)
       projects = projects.map((p) => (p.id === updated.id ? updated : p))
     } else if (applied === 0) {
-      projects = [await store.create(seed.project), ...projects]
+      projects = [await store.projects.create(seed.project), ...projects]
     }
-
-    seeded[seed.key] = seed.version
-    window.localStorage.setItem(SEEDED_KEY, JSON.stringify(seeded))
+    markSeeded(seed.key, seed.version)
   }
 
-  return projects
+  for (const seed of LINK_SEEDS) {
+    if (seeded[seed.key]) continue
+    if (!links.some((link) => link.url === seed.url)) {
+      const projectName = SEEDS.find((s) => s.key === seed.project)?.project
+        .name
+      const project = projects.find((p) => p.name === projectName)
+      const created = await store.links.create({
+        project_id: project?.id ?? null,
+        title: seed.title,
+        url: seed.url,
+        memo: seed.memo,
+      })
+      links = [...links, created]
+    }
+    markSeeded(seed.key, 1)
+  }
+
+  return { projects, notes, links }
 }
 
 // 개발 모드에서는 화면이 두 번 연달아 불러오므로, 진행 중인 요청을 함께 씁니다.
-const inFlight = new WeakMap<ProjectStore, Promise<Project[]>>()
+const inFlight = new WeakMap<DataStore, Promise<AppData>>()
 
-/** 프로젝트 목록을 불러오고, 아직 넣지 않은 기본 프로젝트가 있으면 추가합니다. */
-export function loadProjects(store: ProjectStore): Promise<Project[]> {
+/** 모든 기록을 불러오고, 아직 넣지 않은 기본 항목이 있으면 추가합니다. */
+export function loadAll(store: DataStore): Promise<AppData> {
   let pending = inFlight.get(store)
   if (!pending) {
     pending = load(store).finally(() => inFlight.delete(store))

@@ -1,7 +1,11 @@
-# 프로젝트 현황 대시보드
+# 프로젝트 노트
 
-프로젝트별 상태, 우선순위, 태그, 진행률, 메모를 한 화면에서 관리하는 앱입니다.
+진행 중인 프로젝트를 관리하고, 배운 것과 참고 자료를 기록하는 엔지니어링 노트 앱입니다.
 Next.js + shadcn/ui 로 만들었고, 데이터는 Supabase(클라우드)에 저장합니다.
+
+- **프로젝트** — 상태, 우선순위, 태그, 진행률, 메모
+- **노트** — 배운 것 / 작업 기록 / 문제 해결을 날짜와 함께 기록. 프로젝트에 묶거나 따로 둘 수 있음
+- **참고 자료** — 다시 찾아볼 문서·강의·도구의 주소(URL)와 메모
 
 ## 다른 기기에서 실행하기
 
@@ -25,6 +29,7 @@ npm run dev
 
 1. [supabase.com](https://supabase.com) 에서 프로젝트를 만듭니다.
 2. SQL Editor 에 [`supabase/schema.sql`](supabase/schema.sql) 내용을 붙여 넣고 실행합니다.
+   이 파일이 바뀌면(예: 노트·참고 자료 표 추가) 다시 실행하세요. 여러 번 실행해도 기존 데이터는 그대로입니다.
 
 기기마다:
 
@@ -46,8 +51,10 @@ npm run dev
 
 ## 구조
 
-- `components/project-dashboard.tsx` — 대시보드 화면
-- `components/project-form-dialog.tsx` — 프로젝트 추가·수정 창
+- `components/workspace.tsx` — 전체 화면 (탭, 데이터 불러오기·저장)
+- `components/projects-tab.tsx`, `notes-tab.tsx`, `links-tab.tsx` — 탭별 화면
+- `components/*-form-dialog.tsx` — 추가·수정 창
 - `components/auth-form.tsx` — 로그인·회원가입
 - `lib/store.ts` — 저장 방식 (브라우저 / Supabase)
+- `lib/seed.ts` — 처음 열 때 넣어 두는 프로젝트와 참고 자료
 - `supabase/schema.sql` — 데이터베이스 테이블과 접근 규칙
