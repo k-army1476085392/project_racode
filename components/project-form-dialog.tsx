@@ -65,7 +65,7 @@ export function ProjectFormDialog({
 }: ProjectFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{project ? "프로젝트 수정" : "새 프로젝트"}</DialogTitle>
           <DialogDescription>
@@ -224,6 +224,7 @@ function ProjectForm({
             onChange={(e) => setNotes(e.target.value)}
             placeholder="다음에 할 일, 참고 링크 등"
             rows={4}
+            className="max-h-48"
           />
         </Field>
       </FieldGroup>

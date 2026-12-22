@@ -80,6 +80,7 @@ import {
   type ProjectPriority,
   type ProjectStatus,
 } from "@/lib/projects"
+import { loadProjects } from "@/lib/seed"
 import type { ProjectStore } from "@/lib/store"
 
 type StatusFilter = ProjectStatus | "all"
@@ -135,8 +136,7 @@ export function ProjectDashboard({
 
   React.useEffect(() => {
     let cancelled = false
-    store
-      .list()
+    loadProjects(store)
       .then((list) => {
         if (!cancelled) setProjects(list)
       })
