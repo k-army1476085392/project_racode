@@ -1,0 +1,242 @@
+"use client"
+
+import * as React from "react"
+
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
+import { Textarea } from "@/components/ui/textarea"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  PRIORITY_LABELS,
+  PRIORITY_ORDER,
+  STATUS_LABELS,
+  STATUS_ORDER,
+  clampProgress,
+  parseTags,
+  type Project,
+  type ProjectInput,
+  type ProjectPriority,
+  type ProjectStatus,
+} from "@/lib/projects"
+
+const STATUS_ITEMS = STATUS_ORDER.map((value) => ({
+  value,
+  label: STATUS_LABELS[value],
+}))
+
+type ProjectFormDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** 수정할 프로젝트. 없으면 새로 만듭니다. */
+  project: Project | null
+  /** 저장에 성공하면 true 를 돌려줍니다. */
+  onSubmit: (input: ProjectInput) => Promise<boolean>
+}
+
+export function ProjectFormDialog({
+  open,
+  onOpenChange,
+  project,
+  onSubmit,
+}: ProjectFormDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{project ? "프로젝트 수정" : "새 프로젝트"}</DialogTitle>
+          <DialogDescription>
+            상태, 우선순위, 진행률과 메모를 기록합니다.
+          </DialogDescription>
+        </DialogHeader>
+        <ProjectForm
+          project={project}
+          onSubmit={onSubmit}
+          onDone={() => onOpenChange(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ProjectForm({
+  project,
+  onSubmit,
+  onDone,
+}: {
+  project: Project | null
+  onSubmit: (input: ProjectInput) => Promise<boolean>
+  onDone: () => void
+}) {
+  const [name, setName] = React.useState(project?.name ?? "")
+  const [status, setStatus] = React.useState<ProjectStatus>(
+    project?.status ?? "planned"
+  )
+  const [priority, setPriority] = React.useState<ProjectPriority>(
+    project?.priority ?? "medium"
+  )
+  const [progress, setProgress] = React.useState(
+    String(project?.progress ?? 0)
+  )
+  const [tags, setTags] = React.useState(project?.tags.join(", ") ?? "")
+  const [notes, setNotes] = React.useState(project?.notes ?? "")
+  const [nameMissing, setNameMissing] = React.useState(false)
+  const [saving, setSaving] = React.useState(false)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed) {
+      setNameMissing(true)
+      return
+    }
+    setSaving(true)
+    const ok = await onSubmit({
+      name: trimmed,
+      status,
+      priority,
+      progress: clampProgress(Number(progress)),
+      tags: parseTags(tags),
+      notes: notes.trim(),
+    })
+    setSaving(false)
+    if (ok) onDone()
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+      <FieldGroup>
+        <Field data-invalid={nameMissing || undefined}>
+          <FieldLabel htmlFor="project-name">이름</FieldLabel>
+          <Input
+            id="project-name"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value)
+              setNameMissing(false)
+            }}
+            placeholder="예: 홈페이지 개편"
+            aria-invalid={nameMissing || undefined}
+            autoFocus
+          />
+          {nameMissing && (
+            <FieldDescription>프로젝트 이름을 입력해 주세요.</FieldDescription>
+          )}
+        </Field>
+
+        <div className="grid grid-cols-2 gap-4">
+          <Field>
+            <FieldLabel htmlFor="project-status">상태</FieldLabel>
+            <Select
+              items={STATUS_ITEMS}
+              value={status}
+              onValueChange={(value) => {
+                if (value) setStatus(value as ProjectStatus)
+              }}
+            >
+              <SelectTrigger id="project-status" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {STATUS_ITEMS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="project-progress">진행률 (%)</FieldLabel>
+            <Input
+              id="project-progress"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={100}
+              step={5}
+              value={progress}
+              onChange={(e) => setProgress(e.target.value)}
+            />
+          </Field>
+        </div>
+
+        <Field>
+          <FieldTitle id="project-priority-label">우선순위</FieldTitle>
+          <ToggleGroup
+            aria-labelledby="project-priority-label"
+            variant="outline"
+            value={[priority]}
+            onValueChange={(value) => {
+              const next = value[0] as ProjectPriority | undefined
+              if (next) setPriority(next)
+            }}
+          >
+            {PRIORITY_ORDER.map((value) => (
+              <ToggleGroupItem key={value} value={value}>
+                {PRIORITY_LABELS[value]}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="project-tags">태그</FieldLabel>
+          <Input
+            id="project-tags"
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder="디자인, 회사, 개인"
+          />
+          <FieldDescription>쉼표로 구분해 여러 개를 적을 수 있습니다.</FieldDescription>
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="project-notes">메모</FieldLabel>
+          <Textarea
+            id="project-notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="다음에 할 일, 참고 링크 등"
+            rows={4}
+          />
+        </Field>
+      </FieldGroup>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          취소
+        </Button>
+        <Button type="submit" disabled={saving}>
+          {saving && <Spinner data-icon="inline-start" />}
+          {project ? "저장" : "만들기"}
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
