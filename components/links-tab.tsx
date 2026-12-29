@@ -112,6 +112,14 @@ export function LinksTab({
     setFormOpen(true)
   }
 
+  function openEdit(link: LinkItem) {
+    setEditing(link)
+    setFormOpen(true)
+  }
+
+  const nameOf = (link: LinkItem) =>
+    link.project_id ? projectNames.get(link.project_id) : undefined
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -179,99 +187,79 @@ export function LinksTab({
       ) : (
         <Card>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>자료</TableHead>
-                  <TableHead>프로젝트</TableHead>
-                  <TableHead>메모</TableHead>
-                  <TableHead>
-                    <span className="sr-only">작업</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visible.map((link) => {
-                  // http/https 주소만 누를 수 있는 링크로 만듭니다.
-                  const href = normalizeUrl(link.url)
-                  const projectName = link.project_id
-                    ? projectNames.get(link.project_id)
-                    : undefined
-                  return (
-                    <TableRow key={link.id}>
-                      <TableCell className="max-w-80 whitespace-normal">
-                        <div className="flex flex-col gap-0.5">
-                          {href ? (
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
-                            >
-                              <span className="wrap-anywhere">
-                                {link.title}
-                              </span>
-                              <ExternalLinkIcon
-                                className="size-3.5 shrink-0 text-muted-foreground"
-                                aria-label="새 탭에서 열림"
-                              />
-                            </a>
-                          ) : (
-                            <span className="font-medium">{link.title}</span>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>자료</TableHead>
+                    <TableHead>프로젝트</TableHead>
+                    <TableHead>메모</TableHead>
+                    <TableHead>
+                      <span className="sr-only">작업</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((link) => {
+                    const projectName = nameOf(link)
+                    return (
+                      <TableRow key={link.id}>
+                        <TableCell className="max-w-80 whitespace-normal">
+                          <LinkTitle link={link} />
+                        </TableCell>
+                        <TableCell>
+                          {projectName && (
+                            <Badge variant="outline">{projectName}</Badge>
                           )}
-                          <span className="text-xs text-muted-foreground">
-                            {urlHost(link.url)}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {projectName && (
-                          <Badge variant="outline">{projectName}</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-72 whitespace-normal text-muted-foreground">
-                        {link.memo}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`${link.title} 작업 메뉴`}
-                              />
-                            }
-                          >
-                            <MoreHorizontalIcon />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuGroup>
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  setEditing(link)
-                                  setFormOpen(true)
-                                }}
-                              >
-                                <PencilIcon />
-                                수정
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                variant="destructive"
-                                onClick={() => setDeleting(link)}
-                              >
-                                <Trash2Icon />
-                                삭제
-                              </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+                        </TableCell>
+                        <TableCell className="max-w-72 whitespace-normal text-muted-foreground">
+                          {link.memo}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <LinkMenu
+                            link={link}
+                            onEdit={openEdit}
+                            onDelete={setDeleting}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* 휴대폰처럼 좁은 화면에서는 표 대신 목록으로 보여 줍니다. */}
+            <ul className="divide-y md:hidden">
+              {visible.map((link) => {
+                const projectName = nameOf(link)
+                return (
+                  <li
+                    key={link.id}
+                    className="flex items-start justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex min-w-0 flex-col items-start gap-1.5">
+                      <LinkTitle link={link} />
+                      {projectName && (
+                        <Badge variant="outline" className="max-w-full shrink">
+                          <span className="truncate">{projectName}</span>
+                        </Badge>
+                      )}
+                      {link.memo && (
+                        <p className="wrap-anywhere text-muted-foreground">
+                          {link.memo}
+                        </p>
+                      )}
+                    </div>
+                    <LinkMenu
+                      link={link}
+                      onEdit={openEdit}
+                      onDelete={setDeleting}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
           </CardContent>
         </Card>
       )}
@@ -300,5 +288,72 @@ export function LinksTab({
         }}
       />
     </div>
+  )
+}
+
+function LinkTitle({ link }: { link: LinkItem }) {
+  // http/https 주소만 누를 수 있는 링크로 만듭니다.
+  const href = normalizeUrl(link.url)
+  return (
+    <div className="flex flex-col gap-0.5">
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
+        >
+          <span className="wrap-anywhere">{link.title}</span>
+          <ExternalLinkIcon
+            className="size-3.5 shrink-0 text-muted-foreground"
+            aria-label="새 탭에서 열림"
+          />
+        </a>
+      ) : (
+        <span className="font-medium">{link.title}</span>
+      )}
+      <span className="text-xs text-muted-foreground">{urlHost(link.url)}</span>
+    </div>
+  )
+}
+
+function LinkMenu({
+  link,
+  onEdit,
+  onDelete,
+}: {
+  link: LinkItem
+  onEdit: (link: LinkItem) => void
+  onDelete: (link: LinkItem) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`${link.title} 작업 메뉴`}
+          />
+        }
+      >
+        <MoreHorizontalIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => onEdit(link)}>
+            <PencilIcon />
+            수정
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => onDelete(link)}
+          >
+            <Trash2Icon />
+            삭제
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

@@ -127,3 +127,26 @@
     @apply font-sans;
     }
 }
+
+/*
+ * 손가락으로 누르는 기기(휴대폰, 태블릿)에서만 단추와 입력칸을 키웁니다.
+ * 마우스를 쓰는 PC 화면은 그대로입니다.
+ */
+@media (pointer: coarse) {
+  [data-slot="button"],
+  [data-slot="input"],
+  [data-slot="select-trigger"],
+  [data-slot="tabs-list"],
+  [data-slot="toggle-group-item"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="select-item"],
+  [data-slot="alert-dialog-cancel"] {
+    min-height: 2.5rem;
+  }
+
+  [data-slot="dropdown-menu-trigger"],
+  [data-slot="dialog-close"] {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}

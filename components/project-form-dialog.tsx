@@ -30,6 +30,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useBackToClose } from "@/hooks/use-back-to-close"
 import {
   PRIORITY_LABELS,
   PRIORITY_ORDER,
@@ -63,6 +64,8 @@ export function ProjectFormDialog({
   project,
   onSubmit,
 }: ProjectFormDialogProps) {
+  useBackToClose(open, () => onOpenChange(false))
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">

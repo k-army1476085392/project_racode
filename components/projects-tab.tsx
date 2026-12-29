@@ -185,6 +185,14 @@ export function ProjectsTab({
 
   const hasProjects = projects.length > 0
 
+  const projectActions: ProjectActions = {
+    counts,
+    onEdit: openEdit,
+    onDelete: setDeleting,
+    onOpenNotes,
+    onOpenLinks,
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <SummaryCards projects={projects} />
@@ -291,14 +299,12 @@ export function ProjectsTab({
               </EmptyContent>
             </Empty>
           ) : (
-            <ProjectTable
-              projects={visible}
-              counts={counts}
-              onEdit={openEdit}
-              onDelete={setDeleting}
-              onOpenNotes={onOpenNotes}
-              onOpenLinks={onOpenLinks}
-            />
+            <>
+              <div className="hidden md:block">
+                <ProjectTable projects={visible} {...projectActions} />
+              </div>
+              <ProjectList projects={visible} {...projectActions} />
+            </>
           )}
         </CardContent>
       </Card>
@@ -358,21 +364,121 @@ function SummaryCards({ projects }: { projects: Project[] }) {
   )
 }
 
-function ProjectTable({
-  projects,
-  counts,
-  onEdit,
-  onDelete,
-  onOpenNotes,
-  onOpenLinks,
-}: {
-  projects: Project[]
+type ProjectActions = {
   counts: Map<string, { notes: number; links: number }>
   onEdit: (project: Project) => void
   onDelete: (project: Project) => void
   onOpenNotes: (projectId: string) => void
   onOpenLinks: (projectId: string) => void
-}) {
+}
+
+function ProjectMenu({
+  project,
+  counts,
+  onEdit,
+  onDelete,
+  onOpenNotes,
+  onOpenLinks,
+}: ProjectActions & { project: Project }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`${project.name} 작업 메뉴`}
+          />
+        }
+      >
+        <MoreHorizontalIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => onOpenNotes(project.id)}>
+            <NotebookPenIcon />
+            노트 보기 ({counts.get(project.id)?.notes ?? 0})
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onOpenLinks(project.id)}>
+            <LinkIcon />
+            참고 자료 보기 ({counts.get(project.id)?.links ?? 0})
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => onEdit(project)}>
+            <PencilIcon />
+            수정
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => onDelete(project)}
+          >
+            <Trash2Icon />
+            삭제
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** 휴대폰처럼 좁은 화면에서 표 대신 보여 주는 목록. */
+function ProjectList({
+  projects,
+  ...actions
+}: ProjectActions & { projects: Project[] }) {
+  return (
+    <ul className="divide-y md:hidden">
+      {projects.map((project) => (
+        <li
+          key={project.id}
+          className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="min-w-0 font-medium wrap-anywhere">
+              {project.name}
+            </span>
+            <ProjectMenu project={project} {...actions} />
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <Badge variant={STATUS_BADGE[project.status]}>
+              {STATUS_LABELS[project.status]}
+            </Badge>
+            <Badge variant={PRIORITY_BADGE[project.priority]}>
+              우선순위 {PRIORITY_LABELS[project.priority]}
+            </Badge>
+            {project.tags.map((tag) => (
+              <Badge key={tag} variant="outline">
+                {tag}
+              </Badge>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <Progress
+              value={project.progress}
+              aria-label={`${project.name} 진행률`}
+              className="flex-1"
+            />
+            <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+              {project.progress}%
+            </span>
+          </div>
+          {project.notes && (
+            <p className="line-clamp-2 text-xs whitespace-pre-line text-muted-foreground">
+              {project.notes}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ProjectTable({
+  projects,
+  ...actions
+}: ProjectActions & { projects: Project[] }) {
   return (
     <Table>
       <TableHeader>
@@ -432,45 +538,7 @@ function ProjectTable({
               </div>
             </TableCell>
             <TableCell className="text-right">
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`${project.name} 작업 메뉴`}
-                    />
-                  }
-                >
-                  <MoreHorizontalIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem onClick={() => onOpenNotes(project.id)}>
-                      <NotebookPenIcon />
-                      노트 보기 ({counts.get(project.id)?.notes ?? 0})
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onOpenLinks(project.id)}>
-                      <LinkIcon />
-                      참고 자료 보기 ({counts.get(project.id)?.links ?? 0})
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem onClick={() => onEdit(project)}>
-                      <PencilIcon />
-                      수정
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => onDelete(project)}
-                    >
-                      <Trash2Icon />
-                      삭제
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <ProjectMenu project={project} {...actions} />
             </TableCell>
           </TableRow>
         ))}

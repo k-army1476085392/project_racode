@@ -29,7 +29,12 @@ import type { Collection, DataStore } from "@/lib/store"
 type TabValue = "projects" | "notes" | "links"
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다."
+  if (!(error instanceof Error)) return "알 수 없는 오류가 발생했습니다."
+  // 인터넷이 끊기면 브라우저가 영어 문구를 줍니다 (크롬, 사파리, 파이어폭스 순).
+  if (/Failed to fetch|Load failed|NetworkError/.test(error.message)) {
+    return "인터넷에 연결되어 있는지 확인한 뒤 다시 시도해 주세요."
+  }
+  return error.message
 }
 
 /** 동기화 폴더(구글 드라이브 등) 안의 파일에 저장하는 기능의 단추들. */
@@ -79,29 +84,43 @@ export function Workspace({
     }
   }, [store])
 
-  /** 파일을 다시 읽습니다. 다른 PC에서 바꾼 내용이 동기화됐을 때 씁니다. */
+  // 저장하거나 지울 때마다 올립니다. 다시 읽는 사이에 저장한 기록을 옛 목록으로 덮지 않으려고 씁니다.
+  const changes = React.useRef(0)
+
+  /** 기록을 다시 읽습니다. 다른 기기에서 바꾼 내용을 볼 때 씁니다. */
   const reload = React.useCallback(
     async (announce: boolean) => {
+      const before = changes.current
       try {
-        setData(await loadAll(store))
-        if (announce) toast.add({ title: "파일을 다시 불러왔습니다." })
+        const loaded = await loadAll(store)
+        if (changes.current === before) setData(loaded)
+        setLoadError(null)
+        if (announce) toast.add({ title: "기록을 다시 불러왔습니다." })
       } catch (error) {
+        // 휴대폰을 막 켰을 때는 인터넷이 잠깐 끊겨 있곤 하므로, 저절로 읽다 실패하면 조용히 넘어갑니다.
+        if (!announce && mode === "cloud") return
         toast.add({
-          title: "파일을 다시 불러오지 못했습니다.",
+          title: "기록을 다시 불러오지 못했습니다.",
           description: errorMessage(error),
           type: "error",
         })
       }
     },
-    [store]
+    [store, mode]
   )
 
-  // 파일 저장일 때는 이 창으로 돌아올 때마다 파일을 다시 읽습니다.
+  // 파일이나 클라우드에 저장할 때는 이 창으로 돌아올 때마다 다시 읽습니다.
   React.useEffect(() => {
-    if (mode !== "file") return
-    const onFocus = () => void reload(false)
-    window.addEventListener("focus", onFocus)
-    return () => window.removeEventListener("focus", onFocus)
+    if (mode === "local") return
+    const refresh = () => {
+      if (document.visibilityState === "visible") void reload(false)
+    }
+    window.addEventListener("focus", refresh)
+    document.addEventListener("visibilitychange", refresh)
+    return () => {
+      window.removeEventListener("focus", refresh)
+      document.removeEventListener("visibilitychange", refresh)
+    }
   }, [mode, reload])
 
   /** 한 종류의 기록을 저장·삭제하고, 화면의 목록과 알림을 함께 맞춥니다. */
@@ -120,14 +139,17 @@ export function Workspace({
 
     return {
       async save(input: I, id?: string) {
+        changes.current++
         try {
           if (id) {
             const updated = await collection.update(id, input)
+            changes.current++
             replace((rows) =>
               rows.map((row) => (row.id === updated.id ? updated : row))
             )
           } else {
             const created = await collection.create(input)
+            changes.current++
             replace((rows) => [created, ...rows])
           }
           toast.add({ title: `${label} 저장했습니다.`, type: "success" })
@@ -142,8 +164,10 @@ export function Workspace({
         }
       },
       async remove(row: Row) {
+        changes.current++
         try {
           await collection.remove(row.id)
+          changes.current++
           replace((rows) => rows.filter((other) => other.id !== row.id))
           toast.add({ title: `${label} 삭제했습니다.` })
           return true
@@ -188,7 +212,7 @@ export function Workspace({
   }
 
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-6xl flex-col gap-6 p-6">
+    <div className="mx-auto flex min-h-svh w-full max-w-6xl flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold">프로젝트 노트</h1>
@@ -212,22 +236,24 @@ export function Workspace({
             {userEmail && <span className="truncate">{userEmail}</span>}
           </div>
         </div>
-        {onSignOut && (
-          <Button variant="outline" onClick={onSignOut}>
-            <LogOutIcon data-icon="inline-start" />
-            로그아웃
-          </Button>
-        )}
-        {mode === "file" && fileStorage && (
+        {mode !== "local" && (
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => void reload(true)}>
               <RefreshCwIcon data-icon="inline-start" />
               다시 불러오기
             </Button>
-            <Button variant="outline" onClick={fileStorage.onDisconnect}>
-              <UnplugIcon data-icon="inline-start" />
-              연결 끊기
-            </Button>
+            {mode === "file" && fileStorage && (
+              <Button variant="outline" onClick={fileStorage.onDisconnect}>
+                <UnplugIcon data-icon="inline-start" />
+                연결 끊기
+              </Button>
+            )}
+            {onSignOut && (
+              <Button variant="outline" onClick={onSignOut}>
+                <LogOutIcon data-icon="inline-start" />
+                로그아웃
+              </Button>
+            )}
           </div>
         )}
       </header>
@@ -285,7 +311,7 @@ export function Workspace({
           onValueChange={(value) => setTab(value as TabValue)}
           className="gap-6"
         >
-          <TabsList>
+          <TabsList className="w-full sm:w-fit">
             <TabsTrigger value="projects" className="px-3">
               프로젝트 {data.projects.length}
             </TabsTrigger>

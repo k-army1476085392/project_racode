@@ -21,6 +21,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
+import { useBackToClose } from "@/hooks/use-back-to-close"
 import {
   normalizeUrl,
   urlHost,
@@ -48,6 +49,8 @@ export function LinkFormDialog({
   defaultProjectId,
   onSubmit,
 }: LinkFormDialogProps) {
+  useBackToClose(open, () => onOpenChange(false))
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">

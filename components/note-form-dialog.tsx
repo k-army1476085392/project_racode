@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useBackToClose } from "@/hooks/use-back-to-close"
 import {
   NOTE_KIND_LABELS,
   NOTE_KIND_ORDER,
@@ -52,6 +53,8 @@ export function NoteFormDialog({
   defaultProjectId,
   onSubmit,
 }: NoteFormDialogProps) {
+  useBackToClose(open, () => onOpenChange(false))
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-xl">
