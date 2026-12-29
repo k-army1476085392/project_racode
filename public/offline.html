@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>인터넷 연결 없음 · 프로젝트 노트</title>
+    <style>
+      :root {
+        --background: #ffffff;
+        --foreground: #0a0a0a;
+        --muted: #737373;
+        --primary: #171717;
+        --primary-foreground: #fafafa;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --background: #0a0a0a;
+          --foreground: #fafafa;
+          --muted: #a3a3a3;
+          --primary: #e5e5e5;
+          --primary-foreground: #171717;
+        }
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 12px;
+        padding: 24px;
+        box-sizing: border-box;
+        text-align: center;
+        word-break: keep-all;
+        font-family: system-ui, sans-serif;
+        background: var(--background);
+        color: var(--foreground);
+      }
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0;
+        max-width: 28ch;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+      button {
+        margin-top: 12px;
+        min-height: 44px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 16px;
+        font: inherit;
+        font-weight: 500;
+        background: var(--primary);
+        color: var(--primary-foreground);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>인터넷에 연결되어 있지 않습니다</h1>
+    <p>기록은 인터넷으로 불러옵니다. 연결을 확인한 뒤 다시 열어 주세요.</p>
+    <button type="button" onclick="location.reload()">다시 열기</button>
+    <script>
+      // 연결이 돌아오면 알아서 다시 엽니다. 휴대폰은 연결됐다고 알린 뒤에도
+      // 잠깐 인터넷이 안 되곤 하므로, 사이트가 정말 응답하는지 보고 엽니다.
+      async function reopenIfReachable() {
+        try {
+          await fetch("/", { method: "HEAD", cache: "no-store" })
+          location.reload()
+        } catch {
+          // 아직 연결되지 않았습니다. 조금 뒤에 다시 확인합니다.
+        }
+      }
+      addEventListener("online", reopenIfReachable)
+      setInterval(reopenIfReachable, 3000)
+    </script>
+  </body>
+</html>
