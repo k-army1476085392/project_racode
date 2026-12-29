@@ -59,11 +59,13 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { todayString } from "@/lib/dates"
 import {
   PRIORITY_LABELS,
   PRIORITY_ORDER,
   STATUS_LABELS,
   STATUS_ORDER,
+  dueLabel,
   type Project,
   type ProjectInput,
   type ProjectPriority,
@@ -423,6 +425,27 @@ function ProjectMenu({
   )
 }
 
+/** 시작일과 마감일, 마감까지 남은 날. 둘 다 정하지 않았으면 아무것도 보이지 않습니다. */
+function ProjectDates({ project }: { project: Project }) {
+  const { start_date: start, due_date: due } = project
+  if (!start && !due) return null
+  const left = dueLabel(project, todayString())
+  return (
+    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground tabular-nums">
+      {start && due
+        ? `${start} ~ ${due}`
+        : start
+          ? `${start} 시작`
+          : `${due} 마감`}
+      {left && (
+        <Badge variant={left.urgent ? "destructive" : "outline"}>
+          {left.text}
+        </Badge>
+      )}
+    </span>
+  )
+}
+
 /** 휴대폰처럼 좁은 화면에서 표 대신 보여 주는 목록. */
 function ProjectList({
   projects,
@@ -441,6 +464,7 @@ function ProjectList({
             </span>
             <ProjectMenu project={project} {...actions} />
           </div>
+          <ProjectDates project={project} />
           <div className="flex flex-wrap gap-1">
             <Badge variant={STATUS_BADGE[project.status]}>
               {STATUS_LABELS[project.status]}
@@ -499,6 +523,7 @@ function ProjectTable({
             <TableCell className="max-w-72 whitespace-normal">
               <div className="flex flex-col gap-0.5">
                 <span className="font-medium">{project.name}</span>
+                <ProjectDates project={project} />
                 {project.notes && (
                   <span className="line-clamp-2 text-xs whitespace-pre-line text-muted-foreground">
                     {project.notes}

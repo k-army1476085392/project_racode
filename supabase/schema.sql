@@ -16,6 +16,11 @@ create table if not exists public.projects (
   updated_at timestamptz not null default now()
 );
 
+-- 달력에 쓰는 시작일과 마감일 (이미 표가 있으면 칸만 더합니다)
+alter table public.projects
+  add column if not exists start_date date,
+  add column if not exists due_date date;
+
 create index if not exists projects_user_id_idx on public.projects (user_id);
 
 alter table public.projects enable row level security;
@@ -109,3 +114,14 @@ create policy "links_update_own" on public.links
 drop policy if exists "links_delete_own" on public.links;
 create policy "links_delete_own" on public.links
   for delete to authenticated using (user_id = auth.uid());
+
+-- ---------------------------------------------------------------------------
+-- 로그인한 사용자가 앱에서 이 표들을 쓸 수 있게 허락합니다.
+-- (새 Supabase 프로젝트는 이 줄이 없으면 permission denied 오류가 납니다. 누구 기록을 볼 수 있는지는 위 규칙이 정합니다.)
+-- ---------------------------------------------------------------------------
+
+grant select, insert, update, delete
+  on public.projects, public.notes, public.links to authenticated;
+
+-- 바뀐 표를 앱이 바로 알아보게 합니다.
+notify pgrst, 'reload schema';

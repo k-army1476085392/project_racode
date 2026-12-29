@@ -295,31 +295,7 @@ function NoteCard({
           )}
         </CardDescription>
         <CardAction>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`${note.title} 작업 메뉴`}
-                />
-              }
-            >
-              <MoreHorizontalIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuGroup>
-                <DropdownMenuItem onClick={onEdit}>
-                  <PencilIcon />
-                  수정
-                </DropdownMenuItem>
-                <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                  <Trash2Icon />
-                  삭제
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <NoteMenu note={note} onEdit={onEdit} onDelete={onDelete} />
         </CardAction>
       </CardHeader>
       {note.body && (
@@ -346,5 +322,43 @@ function NoteCard({
         </CardContent>
       )}
     </Card>
+  )
+}
+
+export function NoteMenu({
+  note,
+  onEdit,
+  onDelete,
+}: {
+  note: Note
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`${note.title} 작업 메뉴`}
+          />
+        }
+      >
+        <MoreHorizontalIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={onEdit}>
+            <PencilIcon />
+            수정
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={onDelete}>
+            <Trash2Icon />
+            삭제
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

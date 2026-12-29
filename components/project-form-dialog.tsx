@@ -14,6 +14,7 @@ import {
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
   FieldTitle,
@@ -37,6 +38,7 @@ import {
   STATUS_LABELS,
   STATUS_ORDER,
   clampProgress,
+  datesInOrder,
   parseTags,
   type Project,
   type ProjectInput,
@@ -72,7 +74,7 @@ export function ProjectFormDialog({
         <DialogHeader>
           <DialogTitle>{project ? "프로젝트 수정" : "새 프로젝트"}</DialogTitle>
           <DialogDescription>
-            상태, 우선순위, 진행률과 메모를 기록합니다.
+            상태, 날짜, 우선순위, 진행률과 메모를 기록합니다.
           </DialogDescription>
         </DialogHeader>
         <ProjectForm
@@ -106,7 +108,10 @@ function ProjectForm({
   )
   const [tags, setTags] = React.useState(project?.tags.join(", ") ?? "")
   const [notes, setNotes] = React.useState(project?.notes ?? "")
+  const [startDate, setStartDate] = React.useState(project?.start_date ?? "")
+  const [dueDate, setDueDate] = React.useState(project?.due_date ?? "")
   const [nameMissing, setNameMissing] = React.useState(false)
+  const [datesWrong, setDatesWrong] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -114,6 +119,10 @@ function ProjectForm({
     const trimmed = name.trim()
     if (!trimmed) {
       setNameMissing(true)
+      return
+    }
+    if (!datesInOrder(startDate, dueDate)) {
+      setDatesWrong(true)
       return
     }
     setSaving(true)
@@ -124,6 +133,8 @@ function ProjectForm({
       progress: clampProgress(Number(progress)),
       tags: parseTags(tags),
       notes: notes.trim(),
+      start_date: startDate || null,
+      due_date: dueDate || null,
     })
     setSaving(false)
     if (ok) onDone()
@@ -187,6 +198,40 @@ function ProjectForm({
               onChange={(e) => setProgress(e.target.value)}
             />
           </Field>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field data-invalid={datesWrong || undefined}>
+            <FieldLabel htmlFor="project-start">시작일</FieldLabel>
+            <Input
+              id="project-start"
+              type="date"
+              value={startDate}
+              aria-invalid={datesWrong || undefined}
+              onChange={(e) => {
+                setStartDate(e.target.value)
+                setDatesWrong(false)
+              }}
+            />
+          </Field>
+          <Field data-invalid={datesWrong || undefined}>
+            <FieldLabel htmlFor="project-due">마감일</FieldLabel>
+            <Input
+              id="project-due"
+              type="date"
+              value={dueDate}
+              aria-invalid={datesWrong || undefined}
+              onChange={(e) => {
+                setDueDate(e.target.value)
+                setDatesWrong(false)
+              }}
+            />
+          </Field>
+          {datesWrong && (
+            <FieldError className="sm:col-span-2">
+              마감일은 시작일과 같거나 그 뒤여야 합니다.
+            </FieldError>
+          )}
         </div>
 
         <Field>
