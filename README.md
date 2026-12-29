@@ -105,7 +105,8 @@ PC마다 한 번:
 - `components/*-form-dialog.tsx` — 추가·수정 창
 - `components/project-date-dialog.tsx` — 달력에서 고른 날을 시작일이나 마감일로 정하는 창
 - `components/auth-form.tsx` — 로그인·회원가입
-- `app/manifest.ts`, `app/icon.svg`, `public/icons/` — 휴대폰에 설치할 때 쓰는 이름과 아이콘
+- `app/manifest.ts`, `app/apple-icon.png`, `public/icons/` — 휴대폰에 설치할 때 쓰는 이름과 아이콘
+- `app/icon.png`, `app/favicon.ico` — 브라우저 탭 아이콘
 - `public/sw.js`, `public/offline.html` — 인터넷이 끊겼을 때 보여 주는 안내 화면
 - `lib/dates.ts` — 날짜 계산과 표시
 - `lib/store.ts` — 저장 방식 (브라우저 / Supabase)

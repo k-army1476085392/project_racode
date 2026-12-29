@@ -14,14 +14,16 @@ export default function manifest(): MetadataRoute.Manifest {
     // 주소창 없이 앱처럼 엽니다.
     display: "standalone",
     // 앱이 열리는 동안 보이는 화면. 아이콘 배경과 같은 색입니다.
-    background_color: "#171717",
-    theme_color: "#171717",
+    background_color: "#151f46",
+    theme_color: "#151f46",
+    // 그림을 바꿀 때는 파일 이름도 함께 바꾸세요 (v2 → v3).
+    // 주소가 그대로면 이미 설치한 앱이 아이콘이 바뀐 줄 모릅니다.
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/icons/icon-v2-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icons/icon-v2-512.png", sizes: "512x512", type: "image/png" },
       // 안드로이드가 동그라미 등으로 잘라 쓰는 아이콘
       {
-        src: "/icons/icon-maskable-512.png",
+        src: "/icons/icon-v2-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
