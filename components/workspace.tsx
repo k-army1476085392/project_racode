@@ -17,6 +17,7 @@ import { LinksTab } from "@/components/links-tab"
 import { NotesTab } from "@/components/notes-tab"
 import { ALL_PROJECTS } from "@/components/project-select"
 import { ProjectsTab } from "@/components/projects-tab"
+import { RemindersButton } from "@/components/reminders-button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -26,17 +27,9 @@ import { toast } from "@/components/ui/toast"
 import type { Project } from "@/lib/projects"
 import { loadAll, type AppData } from "@/lib/seed"
 import type { Collection, DataStore } from "@/lib/store"
+import { errorMessage } from "@/lib/utils"
 
 type TabValue = "projects" | "calendar" | "notes" | "links"
-
-function errorMessage(error: unknown) {
-  if (!(error instanceof Error)) return "알 수 없는 오류가 발생했습니다."
-  // 인터넷이 끊기면 브라우저가 영어 문구를 줍니다 (크롬, 사파리, 파이어폭스 순).
-  if (/Failed to fetch|Load failed|NetworkError/.test(error.message)) {
-    return "인터넷에 연결되어 있는지 확인한 뒤 다시 시도해 주세요."
-  }
-  return error.message
-}
 
 /** 동기화 폴더(구글 드라이브 등) 안의 파일에 저장하는 기능의 단추들. */
 export type FileStorageControls = {
@@ -238,7 +231,8 @@ export function Workspace({
           </div>
         </div>
         {mode !== "local" && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === "cloud" && <RemindersButton />}
             <Button variant="outline" onClick={() => void reload(true)}>
               <RefreshCwIcon data-icon="inline-start" />
               다시 불러오기

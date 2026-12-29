@@ -28,6 +28,28 @@ https://project-racode.vercel.app 을 PC나 휴대폰 브라우저에서 열고 
 - 다른 기기에서 바꾼 내용은 앱으로 돌아오거나 **다시 불러오기**를 누르면 보입니다.
 - 사이트를 새로 배포하면 다음에 앱을 열 때 새 화면이 나옵니다. 다시 설치하지 않아도 됩니다.
 
+## 마감 알림 받기
+
+프로젝트에 마감일을 적어 두면 한 달, 일주일, 하루 전 오전 9시에 폰이나 PC로 알려 줍니다.
+
+1. 화면 위쪽의 **알림** > **알림 켜기**를 누르고 허용합니다. 폰과 PC에서 모두 받으려면 기기마다 한 번씩 켭니다.
+   아이폰은 위의 방법으로 홈 화면에 설치한 앱에서만 켤 수 있습니다 (iOS 16.4 이상).
+2. **시험 알림 보내기**를 눌러 알림이 뜨는지 확인합니다.
+
+알아 둘 점:
+
+- 같은 창에서 며칠 전에, 몇 시에 알릴지 바꿀 수 있습니다. "3일 전"처럼 원하는 날을 더할 수도 있습니다.
+- 한 프로젝트만 다르게 하려면 그 프로젝트의 수정 창에서 **마감 알림**을 바꿉니다.
+- 완료한 프로젝트는 알리지 않습니다. 로그아웃한 기기로도 보내지 않습니다.
+
+보내는 방법:
+
+- Vercel이 한 시간마다 `/api/reminders` 를 부르면(`vercel.json`) 서버가 알릴 마감일을 찾아 보냅니다.
+  정한 시각보다 15분쯤 늦을 수 있습니다. 실행 기록은 Vercel의 **Observability > Schedules** 에서 볼 수 있습니다.
+- 서버는 Vercel의 Supabase 연동이 넣어 주는 `SUPABASE_SECRET_KEY` 로 데이터베이스를 읽습니다.
+  이 키로는 모든 기록을 볼 수 있으니 코드나 채팅에 붙여 넣지 마세요.
+- (선택) Vercel 환경 변수 `CRON_SECRET` 에 16자 이상의 글자를 넣으면 Vercel만 이 주소를 부를 수 있습니다.
+
 ## 내 컴퓨터에서 직접 실행하기 (개발용)
 
 [Node.js](https://nodejs.org) 20.9 이상과 Git 이 필요합니다.
@@ -78,7 +100,7 @@ PC마다 한 번:
 
 1. [supabase.com](https://supabase.com) 에서 프로젝트를 만듭니다.
 2. SQL Editor 에 [`supabase/schema.sql`](supabase/schema.sql) 내용을 붙여 넣고 실행합니다.
-   이 파일이 바뀌면(예: 시작일·마감일 칸 추가) 다시 실행하세요. 여러 번 실행해도 기존 데이터는 그대로입니다.
+   이 파일이 바뀌면(예: 마감 알림 추가) 다시 실행하세요. 여러 번 실행해도 기존 데이터는 그대로입니다.
 
 기기마다:
 
@@ -107,7 +129,10 @@ PC마다 한 번:
 - `components/auth-form.tsx` — 로그인·회원가입
 - `app/manifest.ts`, `app/apple-icon.png`, `public/icons/` — 휴대폰에 설치할 때 쓰는 이름과 아이콘
 - `app/icon.png`, `app/favicon.ico` — 브라우저 탭 아이콘
-- `public/sw.js`, `public/offline.html` — 인터넷이 끊겼을 때 보여 주는 안내 화면
+- `public/sw.js` — 마감 알림을 띄우고, 인터넷이 끊기면 안내 화면(`public/offline.html`)을 보여 줌
+- `components/reminders-button.tsx`, `reminder-days.tsx`, `reminders-provider.tsx` — 마감 알림 설정
+- `lib/push.ts` — 이 기기에서 알림을 켜고 끄기
+- `lib/server/`, `app/api/`, `vercel.json` — 마감일을 확인해 알림을 보내는 서버
 - `lib/dates.ts` — 날짜 계산과 표시
 - `lib/store.ts` — 저장 방식 (브라우저 / Supabase)
 - `lib/file-store.ts` — 저장 방식 (동기화 폴더 안의 파일)

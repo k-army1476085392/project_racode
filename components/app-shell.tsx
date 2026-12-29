@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js"
 import { FileJsonIcon } from "lucide-react"
 
 import { AuthForm } from "@/components/auth-form"
+import { RemindersProvider } from "@/components/reminders-provider"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -31,6 +32,7 @@ import {
   writeBrowserDataToFile,
   type SaveFileHandle,
 } from "@/lib/file-store"
+import { disablePush } from "@/lib/push"
 import { createSupabaseStore, localStore } from "@/lib/store"
 import { supabase } from "@/lib/supabase"
 
@@ -232,13 +234,20 @@ function CloudApp() {
     return <AuthForm client={client} />
   }
 
+  async function signOut() {
+    // 로그아웃한 기기로는 알림이 가지 않게 합니다.
+    await disablePush(client).catch(() => undefined)
+    await client.auth.signOut()
+  }
+
   return (
-    <Workspace
-      key={session.user.id}
-      store={store}
-      mode="cloud"
-      userEmail={session.user.email}
-      onSignOut={() => void client.auth.signOut()}
-    />
+    <RemindersProvider key={session.user.id} client={client}>
+      <Workspace
+        store={store}
+        mode="cloud"
+        userEmail={session.user.email}
+        onSignOut={() => void signOut()}
+      />
+    </RemindersProvider>
   )
 }

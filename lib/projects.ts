@@ -15,6 +15,8 @@ export type Project = {
   /** 시작일과 마감일 (YYYY-MM-DD). 정하지 않았으면 null 이고, 예전에 저장한 기록에는 아예 없을 수 있습니다. */
   start_date?: string | null
   due_date?: string | null
+  /** 이 프로젝트만 따로 정한 알림 날 (마감 며칠 전). null 이면 기본 설정, 빈 목록이면 알리지 않음. */
+  remind_days?: number[] | null
   created_at: string
   updated_at: string
 }
@@ -29,6 +31,7 @@ export type ProjectInput = Pick<
   | "notes"
   | "start_date"
   | "due_date"
+  | "remind_days"
 >
 
 /** 프로젝트에서 고칠 수 있는 칸만 뽑습니다. 한 칸만 바꿔 저장할 때 씁니다. */
