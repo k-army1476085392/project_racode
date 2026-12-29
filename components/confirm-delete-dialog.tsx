@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useBackToClose } from "@/hooks/use-back-to-close"
 
 export function ConfirmDeleteDialog({
   open,
@@ -24,6 +25,8 @@ export function ConfirmDeleteDialog({
   description: string
   onConfirm: () => void
 }) {
+  useBackToClose(open, () => onOpenChange(false))
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>

@@ -281,14 +281,18 @@ function NoteCard({
     <Card size="sm">
       <CardHeader>
         <CardTitle>{note.title}</CardTitle>
-        <CardDescription className="flex flex-wrap items-center gap-2">
+        <CardDescription className="flex min-w-0 flex-wrap items-center gap-2">
           <time dateTime={note.date} className="tabular-nums">
             {note.date}
           </time>
           <Badge variant={KIND_BADGE[note.kind]}>
             {NOTE_KIND_LABELS[note.kind]}
           </Badge>
-          {projectName && <Badge variant="outline">{projectName}</Badge>}
+          {projectName && (
+            <Badge variant="outline" className="max-w-full shrink">
+              <span className="truncate">{projectName}</span>
+            </Badge>
+          )}
         </CardDescription>
         <CardAction>
           <DropdownMenu>
