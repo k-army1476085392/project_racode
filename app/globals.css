@@ -149,4 +149,9 @@
     min-width: 2.5rem;
     min-height: 2.5rem;
   }
+
+  /* 커진 닫기 단추가 창의 제목과 설명을 가리지 않게 자리를 비웁니다. */
+  [data-slot="dialog-header"] {
+    padding-right: 2.5rem;
+  }
 }
