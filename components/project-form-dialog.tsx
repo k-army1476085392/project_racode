@@ -2,6 +2,8 @@
 
 import * as React from "react"
 
+import { ReminderDays, useReminderDays } from "@/components/reminder-days"
+import { useReminders } from "@/components/reminders-provider"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -45,11 +47,15 @@ import {
   type ProjectPriority,
   type ProjectStatus,
 } from "@/lib/projects"
+import { DEFAULT_REMINDERS, daysLabel } from "@/lib/reminders"
 
 const STATUS_ITEMS = STATUS_ORDER.map((value) => ({
   value,
   label: STATUS_LABELS[value],
 }))
+
+/** 이 프로젝트의 마감 알림: 기본 설정대로 / 따로 정하기 / 받지 않기 */
+type RemindMode = "default" | "custom" | "none"
 
 type ProjectFormDialogProps = {
   open: boolean
@@ -114,6 +120,16 @@ function ProjectForm({
   const [datesWrong, setDatesWrong] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
 
+  const reminders = useReminders()
+  const defaultDays = reminders?.settings?.days ?? DEFAULT_REMINDERS.days
+  const ownDays = project?.remind_days
+  const [remindMode, setRemindMode] = React.useState<RemindMode>(
+    !ownDays ? "default" : ownDays.length > 0 ? "custom" : "none"
+  )
+  const picker = useReminderDays(ownDays?.length ? ownDays : defaultDays)
+  // 알림 표가 없는 데이터베이스나 다른 저장 방식에서는 보이지도 저장하지도 않습니다.
+  const canRemind = Boolean(reminders?.settings && dueDate)
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const trimmed = name.trim()
@@ -125,6 +141,8 @@ function ProjectForm({
       setDatesWrong(true)
       return
     }
+    const customDays = remindMode === "custom" ? picker.commit() : []
+    if (canRemind && !customDays) return
     setSaving(true)
     const ok = await onSubmit({
       name: trimmed,
@@ -135,6 +153,9 @@ function ProjectForm({
       notes: notes.trim(),
       start_date: startDate || null,
       due_date: dueDate || null,
+      ...(canRemind && {
+        remind_days: remindMode === "default" ? null : customDays,
+      }),
     })
     setSaving(false)
     if (ok) onDone()
@@ -233,6 +254,39 @@ function ProjectForm({
             </FieldError>
           )}
         </div>
+
+        {canRemind && (
+          <Field>
+            <FieldTitle id="project-remind-label">마감 알림</FieldTitle>
+            <ToggleGroup
+              aria-labelledby="project-remind-label"
+              variant="outline"
+              value={[remindMode]}
+              onValueChange={(value) => {
+                const next = value[0] as RemindMode | undefined
+                if (next) setRemindMode(next)
+              }}
+            >
+              <ToggleGroupItem value="default">기본 설정</ToggleGroupItem>
+              <ToggleGroupItem value="custom">따로 정하기</ToggleGroupItem>
+              <ToggleGroupItem value="none">받지 않기</ToggleGroupItem>
+            </ToggleGroup>
+            {remindMode === "default" && (
+              <FieldDescription>
+                {defaultDays.map(daysLabel).join(", ") || "알리지 않음"}
+              </FieldDescription>
+            )}
+            {remindMode === "custom" && (
+              <ReminderDays labelledBy="project-remind-label" {...picker} />
+            )}
+            {remindMode !== "none" && reminders?.noDevices && (
+              <FieldDescription>
+                아직 알림을 켠 기기가 없습니다. 화면 위쪽의 ‘알림’ 단추에서 켤
+                수 있습니다.
+              </FieldDescription>
+            )}
+          </Field>
+        )}
 
         <Field>
           <FieldTitle id="project-priority-label">우선순위</FieldTitle>
