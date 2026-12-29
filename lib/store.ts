@@ -150,6 +150,13 @@ function createSupabaseCollection<T extends Row, I extends object>(
   table: string,
   columns: string
 ): Collection<T, I> {
+  // 앱에는 새 칸이 생겼는데 데이터베이스에는 아직 없을 때 알아볼 수 있는 말로 알립니다.
+  const toError = (error: { code?: string; message: string }) =>
+    new Error(
+      error.code === "PGRST204"
+        ? "데이터베이스에 새 칸이 아직 없습니다. supabase/schema.sql 을 SQL Editor 에서 다시 실행해 주세요."
+        : error.message
+    )
   return {
     async list() {
       const { data, error } = await client
@@ -165,7 +172,7 @@ function createSupabaseCollection<T extends Row, I extends object>(
         .insert(input)
         .select(columns)
         .single()
-      if (error) throw new Error(error.message)
+      if (error) throw toError(error)
       return data as unknown as T
     },
     async update(id, input) {
@@ -175,7 +182,7 @@ function createSupabaseCollection<T extends Row, I extends object>(
         .eq("id", id)
         .select(columns)
         .single()
-      if (error) throw new Error(error.message)
+      if (error) throw toError(error)
       return data as unknown as T
     },
     async remove(id) {
@@ -190,7 +197,8 @@ export function createSupabaseStore(client: SupabaseClient): DataStore {
     projects: createSupabaseCollection<Project, ProjectInput>(
       client,
       "projects",
-      "id, name, status, priority, tags, progress, notes, created_at, updated_at"
+      // 칸 이름을 적지 않고 모두 읽습니다. 새 칸을 데이터베이스에 아직 더하지 않았어도 기록은 보이게 하려는 것입니다.
+      "*"
     ),
     notes: createSupabaseCollection<Note, NoteInput>(
       client,

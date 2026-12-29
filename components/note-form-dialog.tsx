@@ -24,15 +24,21 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useBackToClose } from "@/hooks/use-back-to-close"
+import { todayString } from "@/lib/dates"
 import {
   NOTE_KIND_LABELS,
   NOTE_KIND_ORDER,
-  todayString,
   type Note,
   type NoteInput,
   type NoteKind,
 } from "@/lib/notes"
 import type { Project } from "@/lib/projects"
+
+const TITLE_EXAMPLES: Record<NoteKind, string> = {
+  learned: "예: 카메라는 https나 localhost에서만 열린다",
+  log: "예: 발표 자료 절반 만듦",
+  issue: "예: 로그인이 안 되던 문제 고침",
+}
 
 type NoteFormDialogProps = {
   open: boolean
@@ -42,6 +48,11 @@ type NoteFormDialogProps = {
   projects: Project[]
   /** 새 노트를 만들 때 미리 골라 둘 프로젝트. */
   defaultProjectId: string | null
+  /** 새 노트를 만들 때 미리 넣어 둘 날짜와 종류. 없으면 오늘, "배운 것". */
+  defaultDate?: string
+  defaultKind?: NoteKind
+  /** 새 노트를 만들 때 창 위쪽에 보일 말. */
+  createTitle?: string
   onSubmit: (input: NoteInput) => Promise<boolean>
 }
 
@@ -51,6 +62,9 @@ export function NoteFormDialog({
   note,
   projects,
   defaultProjectId,
+  defaultDate,
+  defaultKind,
+  createTitle = "새 노트",
   onSubmit,
 }: NoteFormDialogProps) {
   useBackToClose(open, () => onOpenChange(false))
@@ -59,7 +73,7 @@ export function NoteFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{note ? "노트 수정" : "새 노트"}</DialogTitle>
+          <DialogTitle>{note ? "노트 수정" : createTitle}</DialogTitle>
           <DialogDescription>
             배운 것, 작업한 내용, 문제를 해결한 과정을 적어 둡니다.
           </DialogDescription>
@@ -68,6 +82,8 @@ export function NoteFormDialog({
           note={note}
           projects={projects}
           defaultProjectId={defaultProjectId}
+          defaultDate={defaultDate}
+          defaultKind={defaultKind}
           onSubmit={onSubmit}
           onDone={() => onOpenChange(false)}
         />
@@ -80,12 +96,18 @@ function NoteForm({
   note,
   projects,
   defaultProjectId,
+  defaultDate,
+  defaultKind = "learned",
   onSubmit,
   onDone,
-}: Omit<NoteFormDialogProps, "open" | "onOpenChange"> & { onDone: () => void }) {
+}: Omit<NoteFormDialogProps, "open" | "onOpenChange" | "createTitle"> & {
+  onDone: () => void
+}) {
   const [title, setTitle] = React.useState(note?.title ?? "")
-  const [kind, setKind] = React.useState<NoteKind>(note?.kind ?? "learned")
-  const [date, setDate] = React.useState(note?.date ?? todayString())
+  const [kind, setKind] = React.useState<NoteKind>(note?.kind ?? defaultKind)
+  const [date, setDate] = React.useState(
+    note?.date ?? defaultDate ?? todayString()
+  )
   const [projectId, setProjectId] = React.useState(
     (note ? note.project_id : defaultProjectId) ?? NO_PROJECT
   )
@@ -124,7 +146,7 @@ function NoteForm({
               setTitle(e.target.value)
               setTitleMissing(false)
             }}
-            placeholder="예: 카메라는 https나 localhost에서만 열린다"
+            placeholder={TITLE_EXAMPLES[kind]}
             aria-invalid={titleMissing || undefined}
             autoFocus
           />

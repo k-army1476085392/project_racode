@@ -39,14 +39,6 @@ export const NOTE_KIND_LABELS: Record<NoteKind, string> = {
 
 export const NOTE_KIND_ORDER: NoteKind[] = ["learned", "log", "issue"]
 
-/** 오늘 날짜를 이 기기의 시간대 기준 YYYY-MM-DD 로 돌려줍니다. */
-export function todayString(): string {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, "0")
-  const day = String(now.getDate()).padStart(2, "0")
-  return `${now.getFullYear()}-${month}-${day}`
-}
-
 /**
  * 입력한 주소를 정리합니다. "example.com" 처럼 앞부분이 빠지면 https:// 를 붙이고,
  * http/https 가 아닌 주소(javascript: 등)는 받지 않습니다.

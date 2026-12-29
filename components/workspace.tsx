@@ -12,6 +12,7 @@ import {
   UnplugIcon,
 } from "lucide-react"
 
+import { CalendarTab } from "@/components/calendar-tab"
 import { LinksTab } from "@/components/links-tab"
 import { NotesTab } from "@/components/notes-tab"
 import { ALL_PROJECTS } from "@/components/project-select"
@@ -26,7 +27,7 @@ import type { Project } from "@/lib/projects"
 import { loadAll, type AppData } from "@/lib/seed"
 import type { Collection, DataStore } from "@/lib/store"
 
-type TabValue = "projects" | "notes" | "links"
+type TabValue = "projects" | "calendar" | "notes" | "links"
 
 function errorMessage(error: unknown) {
   if (!(error instanceof Error)) return "알 수 없는 오류가 발생했습니다."
@@ -312,13 +313,16 @@ export function Workspace({
           className="gap-6"
         >
           <TabsList className="w-full sm:w-fit">
-            <TabsTrigger value="projects" className="px-3">
+            <TabsTrigger value="projects" className="px-2 sm:px-3">
               프로젝트 {data.projects.length}
             </TabsTrigger>
-            <TabsTrigger value="notes" className="px-3">
+            <TabsTrigger value="calendar" className="px-2 sm:px-3">
+              달력
+            </TabsTrigger>
+            <TabsTrigger value="notes" className="px-2 sm:px-3">
               노트 {data.notes.length}
             </TabsTrigger>
-            <TabsTrigger value="links" className="px-3">
+            <TabsTrigger value="links" className="px-2 sm:px-3">
               참고 자료 {data.links.length}
             </TabsTrigger>
           </TabsList>
@@ -332,6 +336,16 @@ export function Workspace({
               onDelete={(project) => void deleteProject(project)}
               onOpenNotes={(id) => openForProject("notes", id)}
               onOpenLinks={(id) => openForProject("links", id)}
+            />
+          </TabsContent>
+
+          <TabsContent value="calendar">
+            <CalendarTab
+              projects={data.projects}
+              notes={data.notes}
+              onSaveProject={projectActions.save}
+              onSaveNote={noteActions.save}
+              onDeleteNote={(note) => void noteActions.remove(note)}
             />
           </TabsContent>
 

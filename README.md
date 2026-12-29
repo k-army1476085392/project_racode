@@ -3,7 +3,8 @@
 진행 중인 프로젝트를 관리하고, 배운 것과 참고 자료를 기록하는 엔지니어링 노트 앱입니다.
 Next.js + shadcn/ui 로 만들었습니다. 기록은 구글 드라이브 폴더 안의 파일에 저장해 여러 PC에서 함께 쓸 수 있습니다.
 
-- **프로젝트** — 상태, 우선순위, 태그, 진행률, 메모
+- **프로젝트** — 상태, 시작일과 마감일, 우선순위, 태그, 진행률, 메모
+- **달력** — 날짜마다 프로젝트의 시작일과 마감일, 그날 한 일을 보고 적음. 한 일은 노트의 "작업 기록"으로 저장됨
 - **노트** — 배운 것 / 작업 기록 / 문제 해결을 날짜와 함께 기록. 프로젝트에 묶거나 따로 둘 수 있음
 - **참고 자료** — 다시 찾아볼 문서·강의·도구의 주소(URL)와 메모
 
@@ -77,7 +78,7 @@ PC마다 한 번:
 
 1. [supabase.com](https://supabase.com) 에서 프로젝트를 만듭니다.
 2. SQL Editor 에 [`supabase/schema.sql`](supabase/schema.sql) 내용을 붙여 넣고 실행합니다.
-   이 파일이 바뀌면(예: 노트·참고 자료 표 추가) 다시 실행하세요. 여러 번 실행해도 기존 데이터는 그대로입니다.
+   이 파일이 바뀌면(예: 시작일·마감일 칸 추가) 다시 실행하세요. 여러 번 실행해도 기존 데이터는 그대로입니다.
 
 기기마다:
 
@@ -100,11 +101,13 @@ PC마다 한 번:
 ## 구조
 
 - `components/workspace.tsx` — 전체 화면 (탭, 데이터 불러오기·저장)
-- `components/projects-tab.tsx`, `notes-tab.tsx`, `links-tab.tsx` — 탭별 화면
+- `components/projects-tab.tsx`, `calendar-tab.tsx`, `notes-tab.tsx`, `links-tab.tsx` — 탭별 화면
 - `components/*-form-dialog.tsx` — 추가·수정 창
+- `components/project-date-dialog.tsx` — 달력에서 고른 날을 시작일이나 마감일로 정하는 창
 - `components/auth-form.tsx` — 로그인·회원가입
 - `app/manifest.ts`, `app/icon.svg`, `public/icons/` — 휴대폰에 설치할 때 쓰는 이름과 아이콘
 - `public/sw.js`, `public/offline.html` — 인터넷이 끊겼을 때 보여 주는 안내 화면
+- `lib/dates.ts` — 날짜 계산과 표시
 - `lib/store.ts` — 저장 방식 (브라우저 / Supabase)
 - `lib/file-store.ts` — 저장 방식 (동기화 폴더 안의 파일)
 - `lib/seed.ts` — 기록 불러오기 (처음 열 때 미리 넣어 둘 항목을 정할 수 있음. 지금은 비어 있음)
